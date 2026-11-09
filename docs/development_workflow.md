@@ -44,10 +44,12 @@ and the complete diff. Run `git diff --check` before committing. Review new file
 and notebook outputs for credentials, restricted data, and generated artifacts;
 ignore rules do not protect files already tracked.
 
-When Python code is introduced, add meaningful tests using synthetic fixtures and
-document installation and validation commands. Run tests for changed behavior and
-report skipped or unavailable checks. GitHub Actions CI is planned once the Python
-project structure and tests are available.
+Install the locked development environment and run pytest, Ruff linting, and the
+formatting check using the [README commands](../README.md#installation-and-development).
+Add meaningful tests for changed behavior, using synthetic fixtures when data is
+needed, and report skipped or unavailable checks. GitHub Actions runs these checks
+on pull requests targeting `main` and pushes to `main`. Local passes do not establish
+that a hosted workflow has passed; inspect its completed run before merging.
 
 ## Experiments and documentation
 

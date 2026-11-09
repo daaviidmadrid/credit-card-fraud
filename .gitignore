@@ -1,3 +1,6 @@
+# Git metadata (managed internally by Git)
+.git/
+
 # Credentials and local configuration
 .env
 .env.*
@@ -7,6 +10,8 @@ secrets/
 .kaggle/
 kaggle.json
 credentials.json
+access_token
+access_token.txt
 *.pem
 *.key
 
@@ -29,6 +34,9 @@ build/
 dist/
 *.egg-info/
 .ipynb_checkpoints/
+.cache/
+.uv-cache/
+*.whl
 
 # Competition data and generated outputs (at any directory depth)
 data/
@@ -72,3 +80,5 @@ Thumbs.db
 *.swp
 *.swo
 *.log
+*.tmp
+tmp/

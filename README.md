@@ -10,7 +10,8 @@ modeling approaches through reproducible experiments. The project will document
 data understanding, validation design, model performance, and limitations.
 
 **Status:** competition requirements verified against official Kaggle sources.
-Authentication and dataset access are pending. Data analysis, implementation, and
+Python packaging, development checks, and CI configuration are in place.
+Authentication and dataset access are pending. Data analysis, modeling, and
 experiments are planned; no validated model results are available.
 
 See [Competition requirements and access](docs/competition_rules.md) for the verified
@@ -61,34 +62,73 @@ from a clean kernel, with reusable processing implemented in Python modules.
 Credentials, raw datasets, model binaries, and generated submissions are excluded
 from Git. Small synthetic fixtures will support automated tests.
 
-## Installation — planned
+## Installation and development
 
-There is no executable Python package or dependency manifest yet. Supported Python
-versions, installation commands, and test commands will be documented when the
-project implementation is introduced. No additional dependencies are needed to
-review the current documentation.
+Use **Python 3.12** and **uv 0.13.5**
+([uv installation guide](https://docs.astral.sh/uv/getting-started/installation/)).
+The package has no runtime dependencies. The `dev` extra contains pytest and Ruff;
+`uv.lock` pins their transitive dependencies and artifact hashes.
+
+```sh
+git clone https://github.com/daaviidmadrid/credit-card-fraud.git
+cd credit-card-fraud
+uv sync --locked --extra dev --python 3.12
+uv run --no-sync python -c "import credit_card_fraud"
+```
+
+Run these commands from the repository root:
+
+```sh
+uv run --no-sync pytest -q
+uv run --no-sync ruff check .
+uv run --no-sync ruff format --check .
+```
+
+To format code, run `uv run --no-sync ruff format .`. Ruff checks common Python
+errors, import ordering, and modernization rules. Tests verify installed-package
+imports and metadata without Kaggle credentials, data, or external services.
+
+The locked setup installs the package in editable mode in ignored `.venv/`.
+After changing dependency declarations, regenerate `uv.lock` with `uv lock` and
+validate with `uv sync --locked --extra dev --python 3.12`. Commit the manifest and
+lockfile together. The package uses the standard setuptools build backend and
+can be built with `uv build`.
+
+## Continuous integration
+
+[CI](.github/workflows/ci.yml) runs on pull requests targeting `main` and pushes
+to `main`. It uses Python 3.12, installs the locked development environment, and
+runs Ruff linting, formatting checks, and pytest with read-only repository
+permissions. No credentials or datasets are required. Local checks are separate
+from GitHub Actions results; inspect the workflow run before merging.
 
 ## Project structure
 
-The documentation and configuration below exist today. Entries marked **planned**
-describe the intended layout and have not yet been created.
+Entries marked **planned** describe directories that will be introduced when
+needed. Empty scaffolding is deferred until it has a concrete use.
 
 ```text
 credit-card-fraud/
 ├── README.md
 ├── .gitignore
 ├── .github/
+│   ├── workflows/
+│   │   └── ci.yml
 │   └── pull_request_template.md
 ├── docs/
 │   ├── competition_rules.md
 │   └── development_workflow.md
-├── pyproject.toml              # planned: package and dependency configuration
+├── pyproject.toml              # package, dependency, and quality configuration
+├── uv.lock                     # reproducible dependency resolution
 ├── data/                       # planned, ignored: local competition data
 ├── notebooks/                  # planned: exploratory analysis
-├── src/credit_card_fraud/       # planned: reusable Python modules
-├── tests/                      # planned: tests and synthetic fixtures
+├── src/credit_card_fraud/
+│   └── __init__.py
+├── tests/
+│   └── test_package.py
 ├── configs/                    # planned: experiment configuration
 ├── reports/                    # planned: curated results and figures
+├── scripts/                    # planned: project utilities
 ├── models/                     # planned, ignored: generated model artifacts
 └── submissions/                # planned, ignored: generated predictions
 ```
