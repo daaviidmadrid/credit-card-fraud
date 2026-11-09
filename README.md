@@ -9,8 +9,11 @@ The objective is to predict fraudulent credit card transactions and compare
 modeling approaches through reproducible experiments. The project will document
 data understanding, validation design, model performance, and limitations.
 
-**Status:** initial project documentation. Data analysis, implementation, and
-experiments are planned; no validated model results are available.
+**Status:** project setup and competition requirements documentation. Data analysis,
+implementation, and experiments are planned; no validated model results are available.
+
+See [Competition requirements and access](docs/competition_rules.md) for verification
+status and access prerequisites. Competition-specific details remain unverified.
 
 ## Dataset — planned
 
@@ -71,6 +74,7 @@ credit-card-fraud/
 ├── .github/
 │   └── pull_request_template.md
 ├── docs/
+│   ├── competition_rules.md
 │   └── development_workflow.md
 ├── pyproject.toml              # planned: package and dependency configuration
 ├── data/                       # planned, ignored: local competition data
