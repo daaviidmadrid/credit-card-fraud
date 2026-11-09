@@ -9,18 +9,24 @@ The objective is to predict fraudulent credit card transactions and compare
 modeling approaches through reproducible experiments. The project will document
 data understanding, validation design, model performance, and limitations.
 
-**Status:** project setup and competition requirements documentation. Data analysis,
-implementation, and experiments are planned; no validated model results are available.
+**Status:** competition requirements verified against official Kaggle sources.
+Authentication and dataset access are pending. Data analysis, implementation, and
+experiments are planned; no validated model results are available.
 
-See [Competition requirements and access](docs/competition_rules.md) for verification
-status and access prerequisites. Competition-specific details remain unverified.
+See [Competition requirements and access](docs/competition_rules.md) for the verified
+rules, deadlines, and remaining access prerequisites.
 
-## Dataset — planned
+## Dataset
 
-Competition data has not been downloaded. Data schema, target definition, class
-balance, licensing restrictions, and permitted use remain to be verified against
-the official competition documentation. Raw data will remain local under ignored
-`data/`; competition datasets will not be redistributed through this repository.
+The competition data is inspired by Credit Card Fraud Detection 2026. Officially
+documented files are `train.csv` (target: `is_fraud`), `test.csv`, and
+`sample_submission.csv`. The objective is to predict fraud probabilities for test
+transactions.
+
+No datasets have been downloaded. Full schema, file sizes, row counts, and class
+balance remain unverified. CC BY 4.0 and the competition's data-security and
+redistribution terms apply. Raw data will remain local under ignored `data/`;
+competition datasets will not be redistributed through this repository.
 
 ## Machine Learning approach — planned
 
@@ -32,11 +38,11 @@ the official competition documentation. Raw data will remain local under ignored
 Learned preprocessing, feature selection, and resampling will be fitted only on
 training folds. A held-out evaluation set will support final local assessment.
 
-## Evaluation and results — planned
+## Evaluation and results
 
-The official evaluation metric and submission format are pending verification.
-Validation design and any decision-threshold selection will be documented before
-comparing experiments.
+The official metric is **ROC AUC**. Submissions require the CSV header
+`id,is_fraud`, with a probability for every test ID. Local validation design and
+experiments remain planned.
 
 | Experiment | Local validation | Kaggle score |
 | --- | --- | --- |

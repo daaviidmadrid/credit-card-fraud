@@ -1,140 +1,145 @@
 # Competition requirements and access
 
-Verification attempted on **2026-11-09**. Competition-specific information below
-is **unverified**: requests to the official overview, data, evaluation, rules, and
-file-list endpoints were blocked by the environment proxy (`CONNECT` HTTP 403).
-This is a network-policy failure, not evidence of a Kaggle account denial or an
-invalid competition. Official CLI documentation was accessible.
+Requirements verified on **2026-11-09** using official Kaggle competition
+metadata and page content. Kaggle network connectivity works. Authentication
+is not configured; account participation and authenticated dataset access remain
+unverified, as detailed below.
 
 ## 1. Competition overview
 
-| Item | Status |
+| Item | Verified requirement |
 | --- | --- |
-| Name | Project-supplied: Playground Series S6E11 — Predicting Credit Card Fraud; official title unverified |
-| Competition identifier | Project-supplied: `playground-series-s6e11`; official existence/status unverified |
-| Organizer | Unverified |
-| Competition type/category | Unverified; not inferred from the supplied series name |
-| Prizes | Unverified; no prize or eligibility claim is made |
+| Name | Predicting Credit Card Fraud — Playground Series, Season 6 Episode 11 |
+| Identifier | `playground-series-s6e11` |
+| Host / organizer | Kaggle |
+| Sponsor | Google LLC |
+| Category | Playground |
 
-The intended project is a reproducible credit card fraud detection solution.
-The official competition specification must be checked before implementation.
+The project objective is a reproducible fraud classification solution evaluated
+under the competition requirements.
 
 ## 2. Problem definition
 
-Fraud prediction is the project objective supplied for this repository. The exact
-prediction target, column name, label meanings, task formulation, and required
-prediction representation are **unverified**. Do not assume a target column or
-binary probability output until confirmed by the competition documentation.
+Predict the probability that a credit card transaction is fraudulent. The target
+column is **`is_fraud`**. Each test-set `id` requires a predicted probability.
 
 ## 3. Dataset description
 
-Source dataset, generation method, feature definitions, sizes, row counts, class
-balance, identifiers, and train/test relationships are **unverified**.
+The training and test datasets are inspired by
+[Credit Card Fraud Detection 2026](https://www.kaggle.com/datasets/uditjain13/credit-card-fraud-detection-2026).
+Their feature distributions are close to, but not identical to, the original.
 
-| Required role | Verified filename and availability |
+| Documented file | Role |
 | --- | --- |
-| Training dataset | Unverified; no file listing retrieved |
-| Test dataset | Unverified; no file listing retrieved |
-| Sample submission | Unverified; no file listing retrieved |
+| `train.csv` | Training data with `is_fraud` as the target |
+| `test.csv` | Test data requiring probabilities for `is_fraud` |
+| `sample_submission.csv` | Example of the required submission format |
 
-No competition data was downloaded. Filenames must come from the official Data
-page or a successful CLI file listing, not assumptions about common conventions.
+Names and roles are verified from the official Data page content. Authenticated
+file inventory, byte sizes, checksums, full schema, row counts, class balance, and
+file contents have not been inspected. No competition datasets were downloaded.
 
 ## 4. Evaluation metric
 
-The metric, optimization direction, leaderboard split, and scoring procedure are
-**unverified**. No metric has been selected on behalf of the competition.
+Submissions are evaluated using **ROC AUC**: the area under the receiver operating
+characteristic curve between predicted probabilities and observed targets.
+Higher scores are better. Local validation design remains planned.
 
 ## 5. Submission requirements
 
-File format, identifier and target columns, row order, whether scores or labels
-are required, daily submission limits and reset time, final selection limits,
-and any runtime restrictions are **unverified**. Validate these against the
-Evaluation page, Rules, and official sample submission before producing files.
-No predictions or submissions were created.
+Submit a CSV containing a header and one probability for every test-set `id`:
+
+```csv
+id,is_fraud
+```
+
+Follow the official sample submission layout when it is available locally.
+The limits are **10 submissions per day** and **2 final submissions** selected
+for judging. No predictions or submissions have been created.
 
 ## 6. Important dates
 
-Start date, entry deadline, team-merger deadline, and final submission deadline
-are **unverified**, including their time zones. Do not infer dates from the series
-identifier. Record the official timestamps and time zones when access is restored.
+| Event | Official time (UTC) | Europe/Madrid |
+| --- | --- | --- |
+| Start | 2026-11-01 00:00 | 2026-11-01 01:00 |
+| Entry deadline | 2026-11-30 23:59 | 2026-12-01 00:59 |
+| Team-merger deadline | 2026-11-30 23:59 | 2026-12-01 00:59 |
+| Final submission deadline | 2026-11-30 23:59 | 2026-12-01 00:59 |
+
+The official Timeline and metadata establish these dates. The organizers reserve
+the right to update the timeline; recheck it before time-sensitive actions.
 
 ## 7. Participation rules
 
-Eligibility, account/identity requirements, team size and merger restrictions,
-data licensing/redistribution, private sharing, solution publication obligations,
-and prize conditions are **unverified**. Permission to use external data or
-pretrained models is also **unverified**; neither is approved by this document.
+- **Entry and teams:** registration and agreement to the Rules are required.
+  Use one Kaggle account and join only one team. Maximum team size is **3**.
+  Mergers must meet the deadline and the combined submission-count limit stated
+  in the Rules. Eligibility, age, residency, and sanctions provisions apply.
+- **Prizes:** first, second, and third place receive a choice of Kaggle merchandise.
+  Merchandise is awarded only once per person in the series; previous winners
+  are skipped in favor of the next team. Winners must fulfill the Rules' code,
+  documentation, eligibility, and prize-acceptance obligations.
+- **External data and models:** permitted unless the host specifically prohibits
+  them. External data must be publicly and equally accessible at no cost or meet
+  the host's reasonableness criteria. Models and data must satisfy accessibility,
+  minimal-cost, and applicable licensing requirements.
+- **Data licence:** CC BY 4.0 applies. The Rules also require protecting the data
+  from access by people who have not agreed to the Rules and prohibit providing
+  it to nonparticipants. Respect attribution and competition terms; keep raw data
+  out of this public repository.
+- **Code sharing:** private sharing between teams is prohibited during the
+  competition, subject to the Rules' merger exceptions. Publicly shared competition
+  code must also be shared through the associated Kaggle forum or notebooks and
+  meet the Rules' OSI-approved licensing requirements allowing commercial use.
 
-Whether this competition requires manual rule acceptance, and whether the project
-owner has already accepted, could not be determined. The owner must inspect the
-Rules and join flow while signed in, and accept applicable terms personally if
-prompted. CLI authentication does not establish competition eligibility or rule
-acceptance. Do not bypass either authentication or access restrictions.
+These summarize the official Rules; the full terms govern participation.
+The project owner's registration, eligibility, team membership, and rule-acceptance
+status have **not been verified**. Authentication alone does not establish them.
 
 ## 8. Data access instructions
 
-1. Permit `www.kaggle.com` (competition pages) and `api.kaggle.com` (the installed
-   SDK's production endpoint) in the environment network settings. Preserve
-   existing entries. If redirects require another host, verify it before adding.
-2. Sign in to Kaggle and review the official competition pages and join flow.
-3. Configure authentication securely. The official CLI documentation supports
-   `kaggle auth login`, `KAGGLE_API_TOKEN`, `~/.kaggle/access_token`, or legacy
-   `~/.kaggle/kaggle.json` credentials. Generate a token under
-   [Kaggle API settings](https://www.kaggle.com/settings/api) if needed. Never paste
-   tokens into chat, documentation, shell history, or Git; use secure injection.
-   Credential files must remain outside the checkout with restrictive permissions.
-4. In an environment with a read-only home directory, set `KAGGLE_CONFIG_DIR` to
-   a writable private directory outside the checkout and prefer secure
-   `KAGGLE_API_TOKEN` injection. Changing that directory does not relocate the
-   SDK's default token/OAuth files under `~/.kaggle/`.
-5. Activate the environment containing the CLI and list metadata only:
+Kaggle pages and public metadata are reachable. Authentication is not configured:
+no credentials were found, the CLI requires authentication, and the authenticated
+file-list endpoint returned HTTP 401. File access and download permission remain
+unverified.
+
+1. Sign in to Kaggle, review the Rules, and complete the competition's join flow
+   if needed. The owner must accept applicable terms personally.
+2. Generate an API token under [Kaggle API settings](https://www.kaggle.com/settings/api)
+   and inject it as `KAGGLE_API_TOKEN` through secure environment configuration.
+   Never put its value in chat, documentation, shell history, or Git. Keep any
+   credential files outside the checkout with restrictive permissions.
+3. If the home directory is read-only, use a writable private `KAGGLE_CONFIG_DIR`
+   outside the checkout. This setting does not relocate default token/OAuth files
+   under `~/.kaggle/`. See the official authentication reference for alternatives.
+4. List file metadata without downloading contents:
 
    ```sh
-   kaggle --version
    kaggle competitions files playground-series-s6e11
    ```
 
-   Follow pagination if a page token is returned. This lists files without
-   downloading their contents. Record names and sizes and identify the training,
-   test, and sample-submission roles from the official descriptions.
-6. Resolve any account or rule-acceptance error through Kaggle's signed-in UI.
-   Request approval before downloading large datasets; keep approved downloads
-   under ignored `data/` and record checksums. No download command was executed.
-
-Current checks found no Kaggle credential variables or standard credential files,
-and no configured environment credential bindings. The CLI file-list command
-exited with an authentication-required message. Dataset access remains unverified
-because both network access and authentication are unresolved.
+   Follow pagination and confirm names and sizes. Obtain approval before dataset
+   downloads; store approved data under ignored `data/` and record checksums.
 
 ## 9. Reproducibility considerations
 
-The task environment uses Python **3.12.14**, pip, Git **2.52.0**, and uv
-**0.13.5**. Git identity and repository access are configured. Kaggle CLI
-**2.2.5** is installed in an external virtual environment; its package metadata
-requires Python **3.11+**. Installation also required **six 1.17.0** to resolve
-an undeclared runtime import. A writable `KAGGLE_CONFIG_DIR` was needed to run the
-CLI with a read-only home. `kaggle --version`, command help, and `pip check` passed;
-authenticated access did not.
-
-These are tooling observations, not the project's finalized dependency policy.
-Future experiments must record data provenance/checksums, dependency versions,
+Future experiments must record data provenance, file checksums, dependency versions,
 configuration, seeds, split strategy, code revision, commands, and limitations.
 Fit learned transformations only within training folds and check duplicate,
 entity, and temporal leakage risks. No model or pipeline was implemented here.
 
 ## 10. Official references
 
-Competition links below are verification targets; their content was inaccessible
-during this review:
+The official competition metadata and page-content API supplied the verified
+requirements above. The corresponding human-readable pages are linked below.
 
+- [Competition metadata](https://www.kaggle.com/api/v1/competitions/get/playground-series-s6e11)
 - [Competition overview](https://www.kaggle.com/competitions/playground-series-s6e11/overview)
+- [Timeline](https://www.kaggle.com/competitions/playground-series-s6e11/overview/timeline)
 - [Data](https://www.kaggle.com/competitions/playground-series-s6e11/data)
 - [Evaluation](https://www.kaggle.com/competitions/playground-series-s6e11/overview/evaluation)
+- [Prizes](https://www.kaggle.com/competitions/playground-series-s6e11/overview/prizes)
 - [Rules](https://www.kaggle.com/competitions/playground-series-s6e11/rules)
-
-The following official documentation was retrieved successfully on 2026-11-09;
-it verifies general tooling instructions, not this competition's requirements:
-
+- [Page-content API](https://api.kaggle.com/v1/competitions.CompetitionApiService/ListCompetitionPages)
+  (POST with `competitionName` set to `playground-series-s6e11`)
 - [CLI installation and authentication](https://github.com/Kaggle/kaggle-api/blob/main/docs/README.md)
-- [Competition file-list commands](https://github.com/Kaggle/kaggle-api/blob/main/docs/competitions.md)
