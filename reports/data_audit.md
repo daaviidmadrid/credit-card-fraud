@@ -162,8 +162,6 @@ Identifiers may encode ordering or generation batches. Clock/elapsed-time fields
 | dependencies | {"kaggle": "2.2.5", "numpy": "2.5.4", "pandas": "3.1.1", "six": "1.17.0"} |
 | csv_options | pandas.read_csv(low_memory=False); default NA recognition and dtype inference |
 | substantial_missing_threshold_percentage | 10.000000 |
-| git_revision | 07eb206d451fa105e63ec084c1d38fe0cb2efe1a |
-| working_tree_modified | True |
 
 ```sh
 uv sync --locked --extra dev --python 3.12
