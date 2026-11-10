@@ -580,6 +580,7 @@ def render_report(report: dict) -> str:
                     else value,
                 ]
                 for name, value in report["reproducibility"].items()
+                if name not in {"git_revision", "working_tree_modified"}
             ],
         )
         + "\n\n```sh\nuv sync --locked --extra dev --python 3.12\nuv run --no-sync python scripts/download_data.py\nuv run --no-sync python scripts/audit_dataset.py\n```\n\nFollow the README authentication prerequisites before acquisition. Auditing is offline. The checksum manifest is a local integrity baseline, not a Kaggle signature. Fresh environments must acquire absent data. Statistics are deterministic for identical files and dependencies; execution date and code provenance may change."

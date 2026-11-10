@@ -13,8 +13,9 @@ on Kaggle without importing this repository's package or local scripts.
 
 **Status:** competition requirements verified against official Kaggle sources.
 Dataset acquisition and the structural audit are complete. Python packaging,
-development checks, and CI configuration are in place. Exploratory analysis,
-modeling, and experiments are planned; no validated model results are available.
+development checks, and CI configuration are in place. Exploratory analysis is
+available in [01_eda.ipynb](notebooks/01_eda.ipynb). Modeling and experiments are
+planned; no validated model results are available.
 
 See [Competition requirements and access](docs/competition_rules.md) for the verified
 rules, deadlines, and access prerequisites.
@@ -69,6 +70,21 @@ The offline audit verifies the manifest and writes aggregate statistics to
 no transaction samples. Fresh environments must download files when absent;
 dataset files are not assumed to persist between environments.
 
+## Exploratory analysis
+
+[01_eda.ipynb](notebooks/01_eda.ipynb) examines class imbalance, feature associations,
+train/test distributions, and validation risks using full-data aggregate outputs.
+It runs offline after acquisition and does not train models or export transactions.
+Install the optional notebook dependencies and execute from the repository root:
+
+```sh
+uv sync --locked --extra dev --extra eda --python 3.12
+uv run --no-sync jupyter execute notebooks/01_eda.ipynb --inplace --timeout=300
+```
+
+The notebook verifies the TASK-02 checksums before analysis. Re-execution replaces
+its saved aggregate outputs; review the diff before committing.
+
 ## Machine Learning approach — planned
 
 1. Explore data quality, target balance, and feature distributions.
@@ -109,7 +125,8 @@ from Git. Small synthetic fixtures will support automated tests.
 Use **Python 3.12** and **uv 0.13.5**
 ([uv installation guide](https://docs.astral.sh/uv/getting-started/installation/)).
 Runtime dependencies provide tabular inspection and Kaggle acquisition. The `dev`
-extra contains pytest and Ruff; `uv.lock` pins dependencies and artifact hashes.
+extra contains pytest and Ruff; the optional `eda` extra adds Matplotlib and
+notebook execution tools. `uv.lock` pins dependencies and artifact hashes.
 
 ```sh
 git clone https://github.com/daaviidmadrid/credit-card-fraud.git
@@ -165,10 +182,10 @@ credit-card-fraud/
 ├── uv.lock                     # reproducible dependency resolution
 ├── data/                       # local, ignored: originals, manifest, audit JSON
 │   └── raw/
-├── notebooks/                  # planned; not implemented yet
+├── notebooks/
 │   ├── 01_eda.ipynb
-│   ├── 02_model_experiments.ipynb
-│   └── 03_final_submission.ipynb
+│   ├── 02_model_experiments.ipynb # planned
+│   └── 03_final_submission.ipynb # planned
 ├── src/credit_card_fraud/
 │   └── __init__.py             # existing packaging scaffold
 ├── tests/

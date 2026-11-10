@@ -162,6 +162,9 @@ def test_file_audit_and_public_report_do_not_export_transactions(tmp_path, frame
     report = audit.audit_directory(tmp_path)
     text = audit.render_report(report)
     assert private_value not in text + json.dumps(report)
+    for field in ("git_revision", "working_tree_modified"):
+        assert field in report["reproducibility"]
+        assert field not in text
     assert report["dimensions"]["train"]["rows"] == 4
     assert before == {name: sha256(tmp_path / name) for name in FILES}
 
