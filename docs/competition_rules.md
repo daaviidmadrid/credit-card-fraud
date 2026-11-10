@@ -1,9 +1,10 @@
 # Competition requirements and access
 
 Requirements verified on **2026-11-09** using official Kaggle competition
-metadata and page content. Kaggle network connectivity works. Authentication
-is not configured; account participation and authenticated dataset access remain
-unverified, as detailed below.
+metadata and page content. Kaggle network connectivity works. Authentication,
+competition entry, and data acquisition were verified on **2026-11-10**. See the
+[dataset audit](../reports/data_audit.md) for the downloaded files' aggregate
+statistics, schema, checksums, and limitations.
 
 ## 1. Competition overview
 
@@ -35,9 +36,10 @@ Their feature distributions are close to, but not identical to, the original.
 | `test.csv` | Test data requiring probabilities for `is_fraud` |
 | `sample_submission.csv` | Example of the required submission format |
 
-Names and roles are verified from the official Data page content. Authenticated
-file inventory, byte sizes, checksums, full schema, row counts, class balance, and
-file contents have not been inspected. No competition datasets were downloaded.
+Names and roles match the official Data page and authenticated file listing.
+The three originals are stored locally under ignored `data/raw/`; their sizes,
+checksums, inferred schema, dimensions, and class balance are recorded in the
+dataset audit. No raw transaction records are included in public documentation.
 
 ## 4. Evaluation metric
 
@@ -93,15 +95,15 @@ the right to update the timeline; recheck it before time-sensitive actions.
   meet the Rules' OSI-approved licensing requirements allowing commercial use.
 
 These summarize the official Rules; the full terms govern participation.
-The project owner's registration, eligibility, team membership, and rule-acceptance
-status have **not been verified**. Authentication alone does not establish them.
+Kaggle reports the configured account as entered in this competition. Individual
+eligibility, team membership, and the acceptance record were not separately
+inspected; authentication alone does not establish those details.
 
 ## 8. Data access instructions
 
-Kaggle pages and public metadata are reachable. Authentication is not configured:
-no credentials were found, the CLI requires authentication, and the authenticated
-file-list endpoint returned HTTP 401. File access and download permission remain
-unverified.
+Kaggle authentication, file listing, and downloads succeeded using the existing
+secure environment configuration. No credential values are stored in the project.
+To reproduce acquisition in another environment:
 
 1. Sign in to Kaggle, review the Rules, and complete the competition's join flow
    if needed. The owner must accept applicable terms personally.

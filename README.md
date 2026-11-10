@@ -6,16 +6,18 @@ A reproducible Machine Learning project for
 ## Overview
 
 The objective is to predict fraudulent credit card transactions and compare
-modeling approaches through reproducible experiments. The project will document
-data understanding, validation design, model performance, and limitations.
+modeling approaches through reproducible experiments. The planned workflow uses
+three notebooks: `01_eda.ipynb`, `02_model_experiments.ipynb`, and
+`03_final_submission.ipynb`. The final notebook will be self-contained and runnable
+on Kaggle without importing this repository's package or local scripts.
 
 **Status:** competition requirements verified against official Kaggle sources.
-Python packaging, development checks, and CI configuration are in place.
-Authentication and dataset access are pending. Data analysis, modeling, and
-experiments are planned; no validated model results are available.
+Dataset acquisition and the structural audit are complete. Python packaging,
+development checks, and CI configuration are in place. Exploratory analysis,
+modeling, and experiments are planned; no validated model results are available.
 
 See [Competition requirements and access](docs/competition_rules.md) for the verified
-rules, deadlines, and remaining access prerequisites.
+rules, deadlines, and access prerequisites.
 
 ## Dataset
 
@@ -24,10 +26,48 @@ documented files are `train.csv` (target: `is_fraud`), `test.csv`, and
 `sample_submission.csv`. The objective is to predict fraud probabilities for test
 transactions.
 
-No datasets have been downloaded. Full schema, file sizes, row counts, and class
-balance remain unverified. CC BY 4.0 and the competition's data-security and
-redistribution terms apply. Raw data will remain local under ignored `data/`;
-competition datasets will not be redistributed through this repository.
+The local audit covers **699,960 training rows**, **299,984 test rows**, and a
+matching sample submission. Training contains **11,689 fraud cases (1.669953%)**.
+The checked files have no parsed missing values, duplicate records or IDs, or
+exact train/test ID or feature-vector overlap. See the
+[full dataset audit](reports/data_audit.md) for schema,
+checksums, validation details, limitations, and preliminary leakage hypotheses.
+
+CC BY 4.0 and the competition's data-security and redistribution terms apply.
+Original datasets remain local under ignored `data/`; competition data is never
+uploaded to this repository.
+
+## Dataset access and audit
+
+Run commands from the repository root after installing the development environment.
+Join the competition and accept its Rules using a Kaggle account. Supply
+`KAGGLE_API_TOKEN` through secure environment configuration; never put its value in
+source files, documentation, command history, or Git. For read-only home directories,
+set a writable configuration directory outside the checkout first:
+
+```sh
+export KAGGLE_CONFIG_DIR="$(mktemp -d)"
+```
+
+After approving the download size, acquire and audit the original files:
+
+```sh
+uv run --no-sync python scripts/download_data.py
+uv run --no-sync python scripts/audit_dataset.py
+```
+
+The downloader defaults to a **148,000,809-byte** metadata size cap. A larger source
+requires renewed approval and an explicit `--max-total-bytes` value. It stages
+downloads, verifies sizes, and records SHA-256 checksums in ignored
+`data/raw/manifest.json`. Existing files are skipped only when their bytes, hashes,
+and source creation metadata match; changed or unverified originals are preserved
+and cause an error. This local manifest is not a Kaggle-published signature.
+
+The two standalone scripts handle local acquisition and structural checks.
+The offline audit verifies the manifest and writes aggregate statistics to
+`reports/data_audit.md` and ignored `data/audit.json`. It preserves data and exports
+no transaction samples. Fresh environments must download files when absent;
+dataset files are not assumed to persist between environments.
 
 ## Machine Learning approach — planned
 
@@ -56,8 +96,10 @@ Scores will be added with experiment configuration and supporting evidence.
 
 Experiments will record data provenance and checksums, dependency versions,
 configuration, random seeds, split strategy, code revision, reproduction commands,
-and relevant hardware or nondeterminism limitations. Notebooks will be runnable
-from a clean kernel, with reusable processing implemented in Python modules.
+and relevant hardware or nondeterminism limitations. Each notebook will run from a
+clean kernel. The final Kaggle notebook will contain all required preparation,
+modeling, and submission code; local acquisition and audit scripts remain optional
+development utilities.
 
 Credentials, raw datasets, model binaries, and generated submissions are excluded
 from Git. Small synthetic fixtures will support automated tests.
@@ -66,8 +108,8 @@ from Git. Small synthetic fixtures will support automated tests.
 
 Use **Python 3.12** and **uv 0.13.5**
 ([uv installation guide](https://docs.astral.sh/uv/getting-started/installation/)).
-The package has no runtime dependencies. The `dev` extra contains pytest and Ruff;
-`uv.lock` pins their transitive dependencies and artifact hashes.
+Runtime dependencies provide tabular inspection and Kaggle acquisition. The `dev`
+extra contains pytest and Ruff; `uv.lock` pins dependencies and artifact hashes.
 
 ```sh
 git clone https://github.com/daaviidmadrid/credit-card-fraud.git
@@ -85,8 +127,9 @@ uv run --no-sync ruff format --check .
 ```
 
 To format code, run `uv run --no-sync ruff format .`. Ruff checks common Python
-errors, import ordering, and modernization rules. Tests verify installed-package
-imports and metadata without Kaggle credentials, data, or external services.
+errors, import ordering, and modernization rules. Tests verify packaging,
+acquisition behavior, and audit calculations using synthetic data without Kaggle
+credentials, competition files, or network access.
 
 The locked setup installs the package in editable mode in ignored `.venv/`.
 After changing dependency declarations, regenerate `uv.lock` with `uv lock` and
@@ -120,17 +163,23 @@ credit-card-fraud/
 │   └── development_workflow.md
 ├── pyproject.toml              # package, dependency, and quality configuration
 ├── uv.lock                     # reproducible dependency resolution
-├── data/                       # planned, ignored: local competition data
-├── notebooks/                  # planned: exploratory analysis
+├── data/                       # local, ignored: originals, manifest, audit JSON
+│   └── raw/
+├── notebooks/                  # planned; not implemented yet
+│   ├── 01_eda.ipynb
+│   ├── 02_model_experiments.ipynb
+│   └── 03_final_submission.ipynb
 ├── src/credit_card_fraud/
-│   └── __init__.py
+│   └── __init__.py             # existing packaging scaffold
 ├── tests/
+│   ├── test_acquisition.py
+│   ├── test_audit.py
 │   └── test_package.py
-├── configs/                    # planned: experiment configuration
-├── reports/                    # planned: curated results and figures
-├── scripts/                    # planned: project utilities
-├── models/                     # planned, ignored: generated model artifacts
-└── submissions/                # planned, ignored: generated predictions
+├── reports/
+│   └── data_audit.md
+└── scripts/
+    ├── download_data.py
+    └── audit_dataset.py
 ```
 
 See [Development workflow](docs/development_workflow.md) for contribution practices.
