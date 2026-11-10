@@ -8,7 +8,12 @@ version = "0.1.0"
 description = "Reproducible credit card fraud detection experiments."
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "kaggle==2.2.5",
+    "numpy==2.5.4",
+    "pandas==3.1.1",
+    "six==1.17.0",
+]
 
 [project.optional-dependencies]
 dev = [
@@ -22,12 +27,13 @@ include = ["credit_card_fraud*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["scripts"]
 addopts = ["--import-mode=importlib"]
 
 [tool.ruff]
 target-version = "py312"
 line-length = 88
-src = ["src"]
+src = ["src", "scripts"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I", "B", "UP"]

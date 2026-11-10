@@ -36,8 +36,10 @@ Preserve accurate contributor identities and attribution.
 ## Code and validation
 
 Follow PEP 8, use descriptive names, and add type hints and docstrings to public
-Python APIs. Keep reusable logic in modules and notebooks focused on analysis.
-Prefer small, maintainable changes and introduce dependencies only when needed.
+Python functions. Keep local acquisition and structural auditing in simple scripts.
+The planned analysis workflow uses `01_eda.ipynb`, `02_model_experiments.ipynb`, and
+`03_final_submission.ipynb`; the final notebook must run independently on Kaggle.
+Prefer small changes and introduce dependencies only when needed.
 
 For documentation changes, verify relative links, planned-versus-current claims,
 and the complete diff. Run `git diff --check` before committing. Review new files
