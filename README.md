@@ -14,9 +14,10 @@ on Kaggle without importing this repository's package or local scripts.
 **Status:** competition requirements verified against official Kaggle sources.
 Dataset acquisition and the structural audit are complete. Python packaging,
 development checks, and CI configuration are in place. Exploratory analysis is
-available in [01_eda.ipynb](notebooks/01_eda.ipynb). Initial baselines are evaluated
-in [02_model_experiments.ipynb](notebooks/02_model_experiments.ipynb), with a
-validated submission generated locally and no Kaggle upload.
+available in [01_eda.ipynb](notebooks/01_eda.ipynb). Baselines and boosted trees are
+compared in [02_model_experiments.ipynb](notebooks/02_model_experiments.ipynb).
+The submitted Logistic Regression baseline scored **0.942560 public ROC AUC**;
+new submission candidates remain local until separately approved for upload.
 
 See [Competition requirements and access](docs/competition_rules.md) for the verified
 rules, deadlines, and access prerequisites.
@@ -83,24 +84,29 @@ uv sync --locked --extra dev --extra eda --python 3.12
 uv run --no-sync jupyter execute notebooks/01_eda.ipynb --inplace --timeout=300
 ```
 
-The notebook verifies the TASK-02 checksums before analysis. Re-execution replaces
+The notebook verifies the documented checksums before analysis. Re-execution replaces
 its saved aggregate outputs; review the diff before committing.
 
-## Baseline experiments
+## Classification experiments
 
-The modeling notebook compares Dummy Classifier with Logistic Regression on an
-80/20 stratified holdout (`random_state=42`). The pipeline fits numerical scaling
-and categorical one-hot encoding on training-split rows only; boolean features
-pass through and `id` is excluded. No parameter search or resampling is applied.
+The modeling notebook compares Dummy Classifier, Logistic Regression, LightGBM,
+and CatBoost on the same 80/20 stratified holdout (`random_state=42`). Logistic
+Regression fits scaling and one-hot encoding within its training pipeline.
+LightGBM learns category mappings from training rows; CatBoost handles categorical
+features natively. All 24 predictors are retained and `id` is excluded.
+
+Both boosted models use 600 fixed rounds, learning rate 0.05, seed 42, and four CPU
+threads. No holdout-based early stopping, parameter search, or resampling is used.
 
 ```sh
 uv sync --locked --extra dev --extra eda --extra modeling --python 3.12
-uv run --no-sync jupyter execute notebooks/02_model_experiments.ipynb --inplace --timeout=600
+uv run --no-sync jupyter execute notebooks/02_model_experiments.ipynb --inplace --timeout=1800
 ```
 
-After validation, a fresh copy of the selected pipeline is refitted on all labeled
-rows. The notebook writes ignored `data/submissions/baseline_logistic_regression.csv`
-and verifies its schema, ID order, and probabilities. It does not upload to Kaggle.
+If a boosted model improves holdout ROC AUC, a fresh copy is refitted on all labeled
+rows and saved as an ignored `data/submissions/` candidate. The notebook validates
+its schema, ID order, and probabilities while preserving the original Logistic
+Regression CSV. It does not upload to Kaggle.
 
 ## Evaluation and results
 
@@ -108,10 +114,18 @@ The official metric is **ROC AUC**. Submissions require the CSV header
 `id,is_fraud`, with a probability for every test ID. These measurements use
 139,992 validation rows containing 2,338 frauds; Average Precision is secondary.
 
-| Model | Holdout ROC AUC | Average Precision | Kaggle score |
-| --- | --- | --- | --- |
-| Dummy Classifier | 0.500000 | 0.016701 | Not submitted |
-| Logistic Regression | 0.940388 | 0.497288 | Not submitted |
+| Model | Holdout ROC AUC | Average Precision | Fit seconds | Public Kaggle ROC AUC |
+| --- | --- | --- | --- | --- |
+| Dummy Classifier | 0.500000 | 0.016701 | 0.114 | Not submitted |
+| Logistic Regression | 0.940388 | 0.497288 | 2.780 | 0.942560 |
+| LightGBM | 0.944623 | 0.508079 | 10.208 | Not submitted |
+| CatBoost | 0.943706 | 0.511388 | 119.590 | Not submitted |
+
+LightGBM improves holdout ROC AUC by **0.004235** over Logistic Regression;
+CatBoost improves it by **0.003318** and has the highest Average Precision.
+LightGBM is selected by ROC AUC and refitted on all 699,960 labeled rows, producing
+ignored `data/submissions/lightgbm_candidate.csv`. Fit times are measured CPU
+wall-clock times on this environment, not hardware-independent benchmarks.
 
 Single-holdout results do not establish split stability or prediction-time validity
 of historical and risk-score features.
@@ -134,8 +148,8 @@ Use **Python 3.12** and **uv 0.13.5**
 ([uv installation guide](https://docs.astral.sh/uv/getting-started/installation/)).
 Runtime dependencies provide tabular inspection and Kaggle acquisition. The `dev`
 extra contains pytest and Ruff; the optional `eda` extra adds Matplotlib and
-notebook execution tools, and `modeling` adds scikit-learn. `uv.lock` pins
-dependencies and artifact hashes.
+notebook execution tools; `modeling` adds scikit-learn, LightGBM, and CatBoost.
+`uv.lock` pins dependencies and artifact hashes.
 
 ```sh
 git clone https://github.com/daaviidmadrid/credit-card-fraud.git
