@@ -14,10 +14,11 @@ on Kaggle without importing this repository's package or local scripts.
 **Status:** competition requirements verified against official Kaggle sources.
 Dataset acquisition and the structural audit are complete. Python packaging,
 development checks, and CI configuration are in place. Exploratory analysis is
-available in [01_eda.ipynb](notebooks/01_eda.ipynb). Baselines and boosted trees are
-compared in [02_model_experiments.ipynb](notebooks/02_model_experiments.ipynb).
-The submitted Logistic Regression baseline scored **0.942560 public ROC AUC**;
-new submission candidates remain local until separately approved for upload.
+available in [01_eda.ipynb](notebooks/01_eda.ipynb). Reference models and bounded
+cross-validation search are documented in
+[02_model_experiments.ipynb](notebooks/02_model_experiments.ipynb).
+The submitted LightGBM baseline scored **0.945680 public ROC AUC**;
+optimized submission candidates remain local until separately approved for upload.
 
 See [Competition requirements and access](docs/competition_rules.md) for the verified
 rules, deadlines, and access prerequisites.
@@ -89,24 +90,36 @@ its saved aggregate outputs; review the diff before committing.
 
 ## Classification experiments
 
-The modeling notebook compares Dummy Classifier, Logistic Regression, LightGBM,
-and CatBoost on the same 80/20 stratified holdout (`random_state=42`). Logistic
-Regression fits scaling and one-hot encoding within its training pipeline.
-LightGBM learns category mappings from training rows; CatBoost handles categorical
-features natively. All 24 predictors are retained and `id` is excluded.
+The original 80/20 stratified split (`random_state=42`) is preserved. Optimization
+uses three fixed stratified folds inside the 80% development portion; the 20%
+holdout is checked only after configurations and OOF blend weights are frozen.
+Encoders, category mappings, scaling, and importance-based selection are fitted
+within training folds. Row-local feature recipes exclude `id` and use no targets.
 
-Both boosted models use 600 fixed rounds, learning rate 0.05, seed 42, and four CPU
-threads. No holdout-based early stopping, parameter search, or resampling is used.
+The finite budget allows up to 60 LightGBM and 16 CatBoost trials, focused feature
+groups, seven ablations, and a bounded probability-blend grid. Screening uses
+120,000 development rows; promoted candidates use full three-fold development CV.
+The soft budget reserves 60 minutes for search and 15 for final evaluation/refits.
+More complex feature sets or blends require at least 0.0001 mean CV ROC-AUC gain
+and improvement in at least two folds. Each added blend component must also clear
+that threshold against the best accepted simpler mixture; weight selection is not
+nested CV.
 
 ```sh
 uv sync --locked --extra dev --extra eda --extra modeling --python 3.12
-uv run --no-sync jupyter execute notebooks/02_model_experiments.ipynb --inplace --timeout=1800
+uv run --no-sync jupyter execute notebooks/02_model_experiments.ipynb --inplace --timeout=7200
 ```
 
-If a boosted model improves holdout ROC AUC, a fresh copy is refitted on all labeled
-rows and saved as an ignored `data/submissions/` candidate. The notebook validates
-its schema, ID order, and probabilities while preserving the original Logistic
-Regression CSV. It does not upload to Kaggle.
+A fresh run requires the verified competition CSVs and locked dependencies; it
+creates trial histories and OOF arrays automatically. Existing experiment artifacts
+are optional and are not required to execute the notebook.
+
+Detailed trial histories and ID-aligned OOF arrays remain in ignored
+`data/experiments/model_optimization/`. Cache keys include data, code, parameters,
+folds, and dependency versions; cached records retain actual measured durations.
+The frozen solution is refitted on all labeled rows and saved under ignored
+`data/submissions/` with a selection-signature suffix. Previous CSVs are preserved;
+the notebook validates the new file and does not upload to Kaggle.
 
 ## Evaluation and results
 
@@ -118,29 +131,47 @@ The official metric is **ROC AUC**. Submissions require the CSV header
 | --- | --- | --- | --- | --- |
 | Dummy Classifier | 0.500000 | 0.016701 | 0.114 | Not submitted |
 | Logistic Regression | 0.940388 | 0.497288 | 2.780 | 0.942560 |
-| LightGBM | 0.944623 | 0.508079 | 10.208 | Not submitted |
+| LightGBM | 0.944623 | 0.508079 | 10.208 | 0.945680 |
 | CatBoost | 0.943706 | 0.511388 | 119.590 | Not submitted |
 
-LightGBM improves holdout ROC AUC by **0.004235** over Logistic Regression;
-CatBoost improves it by **0.003318** and has the highest Average Precision.
-LightGBM is selected by ROC AUC and refitted on all 699,960 labeled rows, producing
-ignored `data/submissions/lightgbm_candidate.csv`. Fit times are measured CPU
-wall-clock times on this environment, not hardware-independent benchmarks.
+These reference scores and configurations remain unchanged. Reference LightGBM
+improves holdout ROC AUC by **0.004235** over Logistic Regression; reference
+CatBoost improves it by **0.003318** and has higher Average Precision. Fit times
+are CPU wall-clock measurements, not hardware-independent benchmarks.
 
-Single-holdout results do not establish split stability or prediction-time validity
-of historical and risk-score features.
+The bounded search measured 60 LightGBM and 16 CatBoost trials, nine engineered
+feature-group sets, seven ablations, and 103 OOF mixtures. All 29 promoted or
+comparison configurations use the same three development folds. The selected
+blend uses 80% risk-and-behavior LightGBM and 20% tuned
+CatBoost with original features; all 24 original predictors remain.
 
-## Reproducibility — planned
+| Selected candidate | CV ROC AUC | CV SD | Holdout ROC AUC | Holdout AP |
+| --- | --- | --- | --- | --- |
+| LightGBM, risk + behavior | 0.946613 | 0.002028 | 0.945160 | 0.515764 |
+| CatBoost, original features | 0.945561 | 0.002089 | 0.944161 | 0.514971 |
+| Frozen probability blend | 0.946717 | 0.002069 | 0.945287 | 0.517628 |
 
-Experiments will record data provenance and checksums, dependency versions,
-configuration, random seeds, split strategy, code revision, reproduction commands,
-and relevant hardware or nondeterminism limitations. Each notebook will run from a
-clean kernel. The final Kaggle notebook will contain all required preparation,
-modeling, and submission code; local acquisition and audit scripts remain optional
-development utilities.
+CV SD is the sample standard deviation across three folds. Relative to original
+LightGBM, the blend gains **0.002041** mean CV ROC AUC and **0.000664**
+holdout ROC AUC. Weights were frozen before holdout scoring. Its validated local
+candidate is `data/submissions/optimized_ensemble_6abba2fe.csv`
+(299,984 rows); it has not been submitted to Kaggle. The initial complete experiment
+pass took 51.64 minutes, within the 75-minute soft budget. An independent full-data
+refit reproduces all saved candidate probabilities exactly.
+
+The blend's gain over the best individual is modest, and reused CV folds can
+produce optimistic selection estimates. These results do not establish a global
+optimum or prediction-time validity of historical and risk-score features.
+
+## Reproducibility
+
+Experiments record input checksums, locked dependencies, parameters, seeds, fold
+assignments, metrics, and fitting durations. Notebooks run from a clean kernel;
+native libraries and hardware can still affect timing and floating-point results.
+The final Kaggle notebook remains a planned, self-contained deliverable.
 
 Credentials, raw datasets, model binaries, and generated submissions are excluded
-from Git. Small synthetic fixtures will support automated tests.
+from Git. Automated tests use small synthetic fixtures.
 
 ## Installation and development
 
@@ -148,7 +179,7 @@ Use **Python 3.12** and **uv 0.13.5**
 ([uv installation guide](https://docs.astral.sh/uv/getting-started/installation/)).
 Runtime dependencies provide tabular inspection and Kaggle acquisition. The `dev`
 extra contains pytest and Ruff; the optional `eda` extra adds Matplotlib and
-notebook execution tools; `modeling` adds scikit-learn, LightGBM, and CatBoost.
+notebook execution tools; `modeling` adds scikit-learn, LightGBM, CatBoost, and Optuna.
 `uv.lock` pins dependencies and artifact hashes.
 
 ```sh
@@ -203,8 +234,10 @@ credit-card-fraud/
 │   └── development_workflow.md
 ├── pyproject.toml              # package, dependency, and quality configuration
 ├── uv.lock                     # reproducible dependency resolution
-├── data/                       # local, ignored: originals, manifest, audit JSON
-│   └── raw/
+├── data/                       # local, ignored
+│   ├── raw/                    # original competition files and manifest
+│   ├── experiments/            # trial histories and aligned OOF arrays
+│   └── submissions/            # validated local candidates
 ├── notebooks/
 │   ├── 01_eda.ipynb
 │   ├── 02_model_experiments.ipynb
