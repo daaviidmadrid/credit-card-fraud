@@ -14,8 +14,9 @@ on Kaggle without importing this repository's package or local scripts.
 **Status:** competition requirements verified against official Kaggle sources.
 Dataset acquisition and the structural audit are complete. Python packaging,
 development checks, and CI configuration are in place. Exploratory analysis is
-available in [01_eda.ipynb](notebooks/01_eda.ipynb). Modeling and experiments are
-planned; no validated model results are available.
+available in [01_eda.ipynb](notebooks/01_eda.ipynb). Initial baselines are evaluated
+in [02_model_experiments.ipynb](notebooks/02_model_experiments.ipynb), with a
+validated submission generated locally and no Kaggle upload.
 
 See [Competition requirements and access](docs/competition_rules.md) for the verified
 rules, deadlines, and access prerequisites.
@@ -85,28 +86,35 @@ uv run --no-sync jupyter execute notebooks/01_eda.ipynb --inplace --timeout=300
 The notebook verifies the TASK-02 checksums before analysis. Re-execution replaces
 its saved aggregate outputs; review the diff before committing.
 
-## Machine Learning approach — planned
+## Baseline experiments
 
-1. Explore data quality, target balance, and feature distributions.
-2. Define validation splits appropriate to entity, duplicate, and temporal risks.
-3. Establish a baseline, then compare feature engineering and model improvements.
-4. Evaluate performance and document reproducible experiments and limitations.
+The modeling notebook compares Dummy Classifier with Logistic Regression on an
+80/20 stratified holdout (`random_state=42`). The pipeline fits numerical scaling
+and categorical one-hot encoding on training-split rows only; boolean features
+pass through and `id` is excluded. No parameter search or resampling is applied.
 
-Learned preprocessing, feature selection, and resampling will be fitted only on
-training folds. A held-out evaluation set will support final local assessment.
+```sh
+uv sync --locked --extra dev --extra eda --extra modeling --python 3.12
+uv run --no-sync jupyter execute notebooks/02_model_experiments.ipynb --inplace --timeout=600
+```
+
+After validation, a fresh copy of the selected pipeline is refitted on all labeled
+rows. The notebook writes ignored `data/submissions/baseline_logistic_regression.csv`
+and verifies its schema, ID order, and probabilities. It does not upload to Kaggle.
 
 ## Evaluation and results
 
 The official metric is **ROC AUC**. Submissions require the CSV header
-`id,is_fraud`, with a probability for every test ID. Local validation design and
-experiments remain planned.
+`id,is_fraud`, with a probability for every test ID. These measurements use
+139,992 validation rows containing 2,338 frauds; Average Precision is secondary.
 
-| Experiment | Local validation | Kaggle score |
-| --- | --- | --- |
-| Baseline — planned | Pending | Not submitted |
-| Model improvements — planned | Pending | Not submitted |
+| Model | Holdout ROC AUC | Average Precision | Kaggle score |
+| --- | --- | --- | --- |
+| Dummy Classifier | 0.500000 | 0.016701 | Not submitted |
+| Logistic Regression | 0.940388 | 0.497288 | Not submitted |
 
-Scores will be added with experiment configuration and supporting evidence.
+Single-holdout results do not establish split stability or prediction-time validity
+of historical and risk-score features.
 
 ## Reproducibility — planned
 
@@ -126,7 +134,8 @@ Use **Python 3.12** and **uv 0.13.5**
 ([uv installation guide](https://docs.astral.sh/uv/getting-started/installation/)).
 Runtime dependencies provide tabular inspection and Kaggle acquisition. The `dev`
 extra contains pytest and Ruff; the optional `eda` extra adds Matplotlib and
-notebook execution tools. `uv.lock` pins dependencies and artifact hashes.
+notebook execution tools, and `modeling` adds scikit-learn. `uv.lock` pins
+dependencies and artifact hashes.
 
 ```sh
 git clone https://github.com/daaviidmadrid/credit-card-fraud.git
@@ -184,7 +193,7 @@ credit-card-fraud/
 │   └── raw/
 ├── notebooks/
 │   ├── 01_eda.ipynb
-│   ├── 02_model_experiments.ipynb # planned
+│   ├── 02_model_experiments.ipynb
 │   └── 03_final_submission.ipynb # planned
 ├── src/credit_card_fraud/
 │   └── __init__.py             # existing packaging scaffold
