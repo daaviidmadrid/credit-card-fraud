@@ -25,6 +25,9 @@ eda = [
     "matplotlib==3.11.2",
     "nbclient==0.11.0",
 ]
+modeling = [
+    "scikit-learn==1.9.1",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
