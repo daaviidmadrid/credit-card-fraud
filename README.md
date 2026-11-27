@@ -90,38 +90,47 @@ its saved aggregate outputs; review the diff before committing.
 
 ## Classification experiments
 
-The original 80/20 stratified split (`random_state=42`) is preserved. Optimization
-uses three fixed stratified folds inside the 80% development portion; the 20%
-holdout is checked only after configurations and OOF blend weights are frozen.
-Encoders, category mappings, scaling, and importance-based selection are fitted
-within training folds. Row-local feature recipes exclude `id` and use no targets.
+[02_model_experiments.ipynb](notebooks/02_model_experiments.ipynb) retains historical
+baselines and optimization results while running fixed, comparable models rather
+than repeating the earlier broad hyperparameter search.
 
-The finite budget allows up to 60 LightGBM and 16 CatBoost trials, focused feature
-groups, seven ablations, and a bounded probability-blend grid. Screening uses
-120,000 development rows; promoted candidates use full three-fold development CV.
-The soft budget reserves 60 minutes for search and 15 for final evaluation/refits.
-More complex feature sets or blends require at least 0.0001 mean CV ROC-AUC gain
-and improvement in at least two folds. Each added blend component must also clear
-that threshold against the best accepted simpler mixture; weight selection is not
-nested CV.
+The original 80/20 stratified split (seed 42) remains intact. This round reserves
+15% of its development rows for an audit (seed 61), leaving **475,972 selection
+rows**, **83,996 audit rows**, and **139,992 original holdout rows**. All candidates
+use three identical selection folds (seed 11). Earlier full-development CV values
+are historical references and cannot be compared directly with these smaller-pool
+CV measurements.
+
+Category vocabularies, numeric bins, spline bases, target encodings, and risk
+boundaries are fitted inside training folds. Target encoding uses five additional
+inner folds; `id` is excluded. Probability/raw-score, percentile-rank, and logit
+averaging use aligned OOF arrays. Added complexity needs at least 0.0001 mean CV
+AUC gain and improvement in two folds. Frozen challengers must improve audit AUC
+to replace the current solution; original-holdout scores cannot retune weights.
+The audit is protected for this round, but its rows appeared in prior development.
+
+The study independently implements ideas from
+[mzishran's V6 rank-fusion notebook](https://www.kaggle.com/code/mzishran/credit-card-fraud-rank-fusion-with-three-models?scriptVersionId=373566161).
+The originally requested rank-diversity URL redirects to that notebook. Kaggle's
+historical best **0.95567 public AUC** is not verified as V6's score. Its saved local
+results use a different split. Older public prediction banks and score-informed
+coefficients are excluded; their matching OOF provenance and reuse terms were not
+established. Only original competition data is used for training and inference.
 
 ```sh
 uv sync --locked --extra dev --extra eda --extra modeling --python 3.12
 uv run --no-sync jupyter execute notebooks/02_model_experiments.ipynb --inplace --timeout=7200
 ```
 
-A fresh run requires the verified competition CSVs and locked dependencies; it
-creates trial histories and OOF arrays automatically. Existing experiment artifacts
-are optional and are not required to execute the notebook.
+The initial soft budget is 120 active minutes, reserving 35 minutes for final
+validation and refitting. Caches under ignored `data/experiments/rank_diversity/`
+are optional; missing artifacts are regenerated. Reference downloads are not
+required to run the notebook. Detailed histories and ID-aligned arrays stay local.
+Previous CSVs are preserved. New candidates are validated under ignored
+`data/submissions/` and are never uploaded automatically. Rank-based or risk-envelope
+scores are not calibrated fraud probabilities.
 
-Detailed trial histories and ID-aligned OOF arrays remain in ignored
-`data/experiments/model_optimization/`. Cache keys include data, code, parameters,
-folds, and dependency versions; cached records retain actual measured durations.
-The frozen solution is refitted on all labeled rows and saved under ignored
-`data/submissions/` with a selection-signature suffix. Previous CSVs are preserved;
-the notebook validates the new file and does not upload to Kaggle.
-
-## Evaluation and results
+## Historical evaluation results
 
 The official metric is **ROC AUC**. Submissions require the CSV header
 `id,is_fraud`, with a probability for every test ID. These measurements use
@@ -141,11 +150,11 @@ are CPU wall-clock measurements, not hardware-independent benchmarks.
 
 The bounded search measured 60 LightGBM and 16 CatBoost trials, nine engineered
 feature-group sets, seven ablations, and 103 OOF mixtures. All 29 promoted or
-comparison configurations use the same three development folds. The selected
-blend uses 80% risk-and-behavior LightGBM and 20% tuned
+comparison configurations use the same three development folds. The prior selection
+used 80% risk-and-behavior LightGBM and 20% tuned
 CatBoost with original features; all 24 original predictors remain.
 
-| Selected candidate | CV ROC AUC | CV SD | Holdout ROC AUC | Holdout AP |
+| Prior selected candidate | CV ROC AUC | CV SD | Holdout ROC AUC | Holdout AP |
 | --- | --- | --- | --- | --- |
 | LightGBM, risk + behavior | 0.946613 | 0.002028 | 0.945160 | 0.515764 |
 | CatBoost, original features | 0.945561 | 0.002089 | 0.944161 | 0.514971 |
@@ -163,6 +172,30 @@ The blend's gain over the best individual is modest, and reused CV folds can
 produce optimistic selection estimates. These results do not establish a global
 optimum or prediction-time validity of historical and risk-score features.
 
+## Controlled rank-diversity results
+
+All rows below use the same selection folds and reserved audit described above.
+
+| Approach | CV ROC AUC | CV SD | Audit ROC AUC |
+| --- | --- | --- | --- |
+| Current ensemble | 0.946656 | 0.002129 | 0.945486 |
+| Reconstructed reference | 0.946212 | 0.001540 | 0.946272 |
+| Best individual | 0.946454 | 0.002006 | 0.945200 |
+| Best rank blend | 0.948085 | 0.001994 | 0.946382 |
+| Best probability blend | 0.947854 | 0.002139 | 0.946114 |
+| Best logit blend | 0.948115 | 0.002077 | 0.946220 |
+| Frozen challenger | 0.948024 | 0.001880 | 0.946266 |
+
+The selected logit blend uses **30% optimized LightGBM, 45.5% value/digit
+logistic regression, and 24.5% XGBoost**. It gains **0.001367 CV AUC** and
+**0.000779 audit AUC** over the current comparator. Original-holdout ROC AUC is
+**0.946884** (current comparator: **0.945287**); this reused holdout cannot guide
+selection. The best measured four-model blend adds only 0.000091 CV AUC, below
+the complexity threshold, so the three-model challenger remains selected.
+
+Validated local candidate: `data/submissions/rank_diversity_logit_8806506c.csv`
+(299,984 rows). No new Kaggle submission or leaderboard score is available.
+
 ## Reproducibility
 
 Experiments record input checksums, locked dependencies, parameters, seeds, fold
@@ -179,7 +212,8 @@ Use **Python 3.12** and **uv 0.13.5**
 ([uv installation guide](https://docs.astral.sh/uv/getting-started/installation/)).
 Runtime dependencies provide tabular inspection and Kaggle acquisition. The `dev`
 extra contains pytest and Ruff; the optional `eda` extra adds Matplotlib and
-notebook execution tools; `modeling` adds scikit-learn, LightGBM, CatBoost, and Optuna.
+notebook execution tools; `modeling` adds scikit-learn, LightGBM, CatBoost, Optuna,
+and CPU-only XGBoost.
 `uv.lock` pins dependencies and artifact hashes.
 
 ```sh
@@ -243,10 +277,12 @@ credit-card-fraud/
 │   ├── 02_model_experiments.ipynb
 │   └── 03_final_submission.ipynb # planned
 ├── src/credit_card_fraud/
-│   └── __init__.py             # existing packaging scaffold
+│   ├── __init__.py             # existing packaging scaffold
+│   └── blending.py             # validated ranking/blending primitives
 ├── tests/
 │   ├── test_acquisition.py
 │   ├── test_audit.py
+│   ├── test_blending.py
 │   └── test_package.py
 ├── reports/
 │   └── data_audit.md
