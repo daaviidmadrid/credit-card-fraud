@@ -30,6 +30,7 @@ modeling = [
     "lightgbm==4.7.0",
     "optuna==5.1.0",
     "scikit-learn==1.9.1",
+    "xgboost-cpu==3.4.1",
 ]
 
 [tool.setuptools.packages.find]
