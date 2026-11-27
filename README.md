@@ -17,8 +17,9 @@ development checks, and CI configuration are in place. Exploratory analysis is
 available in [01_eda.ipynb](notebooks/01_eda.ipynb). Reference models and bounded
 cross-validation search are documented in
 [02_model_experiments.ipynb](notebooks/02_model_experiments.ipynb).
-The submitted LightGBM baseline scored **0.945680 public ROC AUC**;
-optimized submission candidates remain local until separately approved for upload.
+The three-model logit ensemble scored **0.947940 public ROC AUC** on Kaggle,
+up from **0.945680** for the LightGBM baseline. Kaggle accepted the ensemble
+as submission **59012081**.
 
 See [Competition requirements and access](docs/competition_rules.md) for the verified
 rules, deadlines, and access prerequisites.
@@ -90,9 +91,9 @@ its saved aggregate outputs; review the diff before committing.
 
 ## Classification experiments
 
-[02_model_experiments.ipynb](notebooks/02_model_experiments.ipynb) retains historical
-baselines and optimization results while running fixed, comparable models rather
-than repeating the earlier broad hyperparameter search.
+[02_model_experiments.ipynb](notebooks/02_model_experiments.ipynb) compares new
+feature representations and independent blends against the submitted ensemble.
+Earlier experiments and their measurements remain in the historical sections.
 
 The original 80/20 stratified split (seed 42) remains intact. This round reserves
 15% of its development rows for an audit (seed 61), leaving **475,972 selection
@@ -104,10 +105,11 @@ CV measurements.
 Category vocabularies, numeric bins, spline bases, target encodings, and risk
 boundaries are fitted inside training folds. Target encoding uses five additional
 inner folds; `id` is excluded. Probability/raw-score, percentile-rank, and logit
-averaging use aligned OOF arrays. Added complexity needs at least 0.0001 mean CV
-AUC gain and improvement in two folds. Frozen challengers must improve audit AUC
-to replace the current solution; original-holdout scores cannot retune weights.
-The audit is protected for this round, but its rows appeared in prior development.
+averaging use aligned OOF arrays. The new study requires at least 0.0002 mean CV
+AUC gain and improvement in two folds, with a higher bar for hard ranking moves.
+Frozen challengers must also improve audit and repeated CV AUC. The original
+holdout allows a maximum AUC regression of 0.0002. Neither reserved partition
+is used to tune features or weights, though both have prior project exposure.
 
 The study independently implements ideas from
 [mzishran's V6 rank-fusion notebook](https://www.kaggle.com/code/mzishran/credit-card-fraud-rank-fusion-with-three-models?scriptVersionId=373566161).
@@ -122,13 +124,11 @@ uv sync --locked --extra dev --extra eda --extra modeling --python 3.12
 uv run --no-sync jupyter execute notebooks/02_model_experiments.ipynb --inplace --timeout=7200
 ```
 
-The initial soft budget is 120 active minutes, reserving 35 minutes for final
-validation and refitting. Caches under ignored `data/experiments/rank_diversity/`
-are optional; missing artifacts are regenerated. Reference downloads are not
-required to run the notebook. Detailed histories and ID-aligned arrays stay local.
-Previous CSVs are preserved. New candidates are validated under ignored
-`data/submissions/` and are never uploaded automatically. Rank-based or risk-envelope
-scores are not calibrated fraud probabilities.
+Experiment caches in ignored `data/experiments/` validate the data, folds,
+configuration, code, and prediction checksums. A fresh run regenerates missing
+artifacts using the verified competition CSVs. Historical submissions stay in
+ignored `data/submissions/`. Rank-based scores are intended for ROC AUC ranking;
+probability calibration is outside the study.
 
 ## Historical evaluation results
 
@@ -172,7 +172,7 @@ The blend's gain over the best individual is modest, and reused CV folds can
 produce optimistic selection estimates. These results do not establish a global
 optimum or prediction-time validity of historical and risk-score features.
 
-## Controlled rank-diversity results
+## Earlier rank-diversity results
 
 All rows below use the same selection folds and reserved audit described above.
 
@@ -186,15 +186,61 @@ All rows below use the same selection folds and reserved audit described above.
 | Best logit blend | 0.948115 | 0.002077 | 0.946220 |
 | Frozen challenger | 0.948024 | 0.001880 | 0.946266 |
 
-The selected logit blend uses **30% optimized LightGBM, 45.5% value/digit
+The submitted logit blend uses **30% optimized LightGBM, 45.5% value/digit
 logistic regression, and 24.5% XGBoost**. It gains **0.001367 CV AUC** and
-**0.000779 audit AUC** over the current comparator. Original-holdout ROC AUC is
-**0.946884** (current comparator: **0.945287**); this reused holdout cannot guide
-selection. The best measured four-model blend adds only 0.000091 CV AUC, below
+**0.000779 audit AUC** over the preceding LightGBM–CatBoost blend. Original-holdout ROC AUC was
+**0.946884** versus **0.945287** for that earlier blend. The best measured four-model blend adds only 0.000091 CV AUC, below
 the complexity threshold, so the three-model challenger remains selected.
 
-Validated local candidate: `data/submissions/rank_diversity_logit_8806506c.csv`
-(299,984 rows). No new Kaggle submission or leaderboard score is available.
+The validated file `data/submissions/rank_diversity_logit_8806506c.csv` contains
+299,984 scores. It received **0.947940 public ROC AUC** on Kaggle.
+
+## Independent signal discovery
+
+The study compares repetition counts and decimal patterns, cross-fitted risk
+tables with hierarchical smoothing, spline interactions, and CPU RealMLP.
+Each outer fold trains its own feature transforms. Signed logistic and ridge
+ensembles fit on inner out-of-fold predictions. The audit and holdout are used
+after freezing the recipes. An alternate split checks the frozen non-stacked
+challenger when one meets the CV gain threshold.
+
+The [Board Model](https://www.kaggle.com/code/goodpjw2008/s6e11-board-model-realmlp-lb-0-95687?scriptVersionId=373761556)
+motivated bounded ranking corrections. Its reported 0.95687 uses public prediction
+banks and score feedback. This project trains its own components and estimates
+corrections using labeled development data.
+[Yekenot's RealMLP experiment](https://www.kaggle.com/code/yekenot/ps-s6-e11-realmlp-pytabkit?scriptVersionId=373501095)
+motivated the optional CPU neural comparison using
+[PyTabKit](https://github.com/dholzmueller/pytabkit).
+
+To include both RealMLP experiments, install the optional CPU packages into an
+ignored directory after running the locked modeling setup above:
+
+```sh
+uv pip install --python .venv/bin/python --target data/experiments/neural \
+  --extra-index-url https://download.pytorch.org/whl/cpu \
+  --index-strategy unsafe-best-match \
+  'pytabkit==1.8.0' 'torch==2.9.1+cpu' 'numpy==2.5.4' 'pandas==3.1.1' \
+  'scipy==1.18.1' 'scikit-learn==1.9.1'
+PYTHONPATH="$PWD/data/experiments/neural" \
+  uv run --no-sync jupyter execute notebooks/02_model_experiments.ipynb --inplace --timeout=7200
+```
+
+Without the optional packages, the notebook runs the classical models and blends.
+
+| Method | CV ROC AUC | Audit ROC AUC | Original holdout ROC AUC |
+| --- | ---: | ---: | ---: |
+| Current ensemble | 0.948024 | 0.946266 | 0.946884 |
+| Best new individual | 0.946144 | 0.944641 | 0.945223 |
+| Best conventional blend | 0.948269 | 0.946382 | 0.947021 |
+| Best rank extrapolation | 0.947960 | 0.946265 | 0.946959 |
+| Best rank interpolation | 0.948289 | 0.946438 | 0.947084 |
+| Best signed ensemble | 0.948180 | 0.946444 | 0.947119 |
+| Best region correction | 0.948010 | 0.946348 | 0.946871 |
+| Selected solution | 0.948269 | 0.946382 | 0.947021 |
+
+The frozen challenger reached **0.948269 CV AUC** (+0.000246 over the current ensemble). Its gain on the alternate split was **+0.000239**. The audit change was **+0.000116** and the original holdout change was **+0.000138**.
+
+The selected recipe uses **rank: Logistic all signals (25%)**. It produced a validated local candidate at `data/submissions/independent_signals_65fef67e.csv` with 299,984 scores. These are local measurements. The submitted model's public score remains **0.947940**. The audit and original holdout have prior project exposure.
 
 ## Reproducibility
 
