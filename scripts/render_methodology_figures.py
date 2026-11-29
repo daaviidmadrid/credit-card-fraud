@@ -61,18 +61,19 @@ def kaggle_scores():
         "LightGBM",
         "Three-model\nlogit blend",
         "Independent\nsignal blend",
+        "Five-fold\nRealMLP",
     ]
-    scores = [0.942560, 0.945680, 0.947940, 0.948050]
+    scores = [0.942560, 0.945680, 0.947940, 0.948050, 0.951600]
     fig, ax = plt.subplots(figsize=(8.6, 3.6))
     fig.subplots_adjust(left=0.12, right=0.93, bottom=0.24, top=0.70)
     heading(
         fig,
         "Public leaderboard progression",
-        "Four verified Kaggle submissions in submission order",
+        "Five verified Kaggle submissions in submission order",
     )
     x = np.arange(len(scores))
     ax.plot(x, scores, color=BLUE, linewidth=2.3, zorder=3)
-    ax.scatter(x, scores, color=[BLUE, BLUE, BLUE, TEAL], s=61, zorder=4)
+    ax.scatter(x, scores, color=[BLUE] * (len(scores) - 1) + [TEAL], s=61, zorder=4)
     for i, (pos, score) in enumerate(zip(x, scores, strict=True)):
         shift_y = -20 if i == 2 else 10
         ax.annotate(
@@ -87,9 +88,9 @@ def kaggle_scores():
     ax.set(
         xticks=x,
         xticklabels=names,
-        xlim=(-0.35, 3.35),
-        ylim=(0.942, 0.9492),
-        yticks=[0.942, 0.944, 0.946, 0.948],
+        xlim=(-0.35, len(scores) - 0.65),
+        ylim=(0.942, 0.9532),
+        yticks=[0.942, 0.944, 0.946, 0.948, 0.950, 0.952],
         ylabel="Public ROC-AUC",
     )
     ax.set_axisbelow(True)
