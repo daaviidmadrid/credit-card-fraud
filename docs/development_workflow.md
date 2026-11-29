@@ -47,7 +47,7 @@ and notebook outputs for credentials, restricted data, and generated artifacts;
 ignore rules do not protect files already tracked.
 
 Install the locked development environment and run pytest, Ruff linting, and the
-formatting check using the [README commands](../README.md#installation-and-development).
+formatting check using the [README commands](../README.md#reproduce-locally).
 Add meaningful tests for changed behavior, using synthetic fixtures when data is
 needed, and report skipped or unavailable checks. GitHub Actions runs these checks
 on pull requests targeting `main` and pushes to `main`. Local passes do not establish

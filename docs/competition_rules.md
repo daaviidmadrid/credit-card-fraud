@@ -45,7 +45,8 @@ dataset audit. No raw transaction records are included in public documentation.
 
 Submissions are evaluated using **ROC AUC**: the area under the receiver operating
 characteristic curve between predicted probabilities and observed targets.
-Higher scores are better. Local validation design remains planned.
+Higher scores are better. See the [validation strategy](methodology.md#14-validation-strategy)
+for the local evaluation design.
 
 ## 5. Submission requirements
 
@@ -57,7 +58,7 @@ id,is_fraud
 
 Follow the official sample submission layout when it is available locally.
 The limits are **10 submissions per day** and **2 final submissions** selected
-for judging. No predictions or submissions have been created.
+for judging. The [README](../README.md#verified-kaggle-results) lists verified submissions.
 
 ## 6. Important dates
 
