@@ -3,8 +3,9 @@
 This guide follows the selected fraud-ranking model from the raw data to its
 public result. The [modeling notebook](../notebooks/02_model_experiments.ipynb)
 contains the executable experiments, and the [EDA notebook](../notebooks/01_eda.ipynb)
-contains the full distribution analysis. The selected ensemble has four
-classical models. Neural and external-data experiments are reported separately.
+contains the full distribution analysis. Standalone five-fold RealMLP is
+the best submitted model. The four-model classical hierarchy, the
+heterogeneous blends, and the external-data experiments are documented below.
 
 ## 1. Problem definition
 
@@ -265,7 +266,8 @@ It provided a useful contrast with the ordinary numeric and native-category
 boosters. The original CatBoost achieved 0.943706 holdout AUC and 0.511388 AP.
 Later the tuned LightGBM–CatBoost blend reached 0.945287 holdout AUC. The
 subsequent LightGBM, value/digit logistic, and XGBoost blend reached 0.946884
-with its frozen recipe. That blend is the inner stage of the current ensemble.
+with its frozen recipe. That blend is the inner stage of the independent-signal
+ensemble.
 
 ## 11. Neural tabular models
 
@@ -278,18 +280,20 @@ layers finer control of local and repeating patterns.
 
 ```mermaid
 flowchart LR
-    accTitle: Public RealMLP architecture
-    accDescr: Numerical and categorical encoders feed 16 MLP members, whose probabilities are averaged.
-    num["Numerical features"] --> emb["Robust preprocessing and periodic embeddings"]
-    cat["Categorical features"] --> cats["One-hot encoding or learned embeddings"]
-    emb --> layers["Hidden layers 512, 256, 128 with SiLU and dropout"]
-    cats --> layers
-    layers --> members["16 members per fitting fold"]
-    members --> mean["Mean of member probabilities"]
+    accTitle: RealMLP features, members, and probability averages
+    accDescr: Each fold fits 16 initialized networks with the same architecture. Post-softmax member probabilities are averaged within a fit, then test probabilities across folds.
+    num["Numerical features"] --> emb["Robust scaling and learned periodic embeddings"]
+    cat["Categorical features"] --> cats["One-hot encoding or five-dimensional embeddings"]
+    emb --> parallel["16 independently initialized members"]
+    cats --> parallel
+    parallel --> member["Each member: 512 → 256 → 128, SiLU and dropout"]
+    member --> softmax["16 fraud probabilities after softmax"]
+    softmax --> mean["Mean member probability per row"]
+    mean --> oof["Held-out rows: one fold's prediction"]
+    mean --> test["Test rows: mean across fold models"]
 ```
 
-The diagram shows the published RealMLP configuration. The exact notebook
-revision uses PyTabKit 1.8.0 and reports PyTorch 2.8.0+cu126. It builds
+The published notebook revision uses PyTabKit 1.8.0 and reports PyTorch 2.8.0+cu126. It builds
 four decimal fields, integer-bin copies of numerical predictors, three
 quantile discretizations, interaction categories, and five-fold
 cross-fitted encodings of two interactions and elapsed time. It fits five
@@ -297,10 +301,10 @@ outer estimators with seed 42 and averages their test probabilities.
 The logged pooled OOF AUC is **0.95030**. Kaggle metadata separately
 reports a historical notebook best of **0.95160**. [Pinned RealMLP reference](https://www.kaggle.com/code/yekenot/ps-s6-e11-realmlp-pytabkit?scriptVersionId=373501095)
 
-| Aspect | Published configuration | Earlier local CPU experiment |
+| Aspect | Matched GPU control | Earlier local CPU experiment |
 | --- | --- | --- |
-| Members and fold fits | 16 independently initialized members vectorized per fit, five outer folds | One member, three matched folds |
-| Internal fitting | Defaults `n_cv=1`, `n_repeats=1`, `n_refit=0`, explicit outer validation supplied | `n_cv=1`, `n_refit=1`, 15% inner validation |
+| Members and fold fits | 16 independently initialized members vectorized per fit, three matched folds | One member, three matched folds |
+| Internal fitting | `n_cv=1`, `n_repeats=1`, `n_refit=0`, no validation labels passed to fitting | `n_cv=1`, `n_refit=1`, 15% inner validation |
 | Width, batch and epochs | 512/256/128, batch 288, three epochs | 128/64, batch 1024, up to 20 epochs |
 | Numerical embedding | Default `pbld`, 16/8, sigma 0.75, LR multiplier 0.1151 | `plr`, 8/4, default sigma 0.1 |
 | Categoricals | One-hot threshold 16, embedding width 5, explicit numerical categories and cross-fitted TE | Threshold 16 and width 5, raw or added precision/frequency |
@@ -325,9 +329,219 @@ best-epoch checkpoint callback can restore a validation-selected checkpoint
 even when early stopping is disabled. The independent GPU reproduction
 protocol keeps the ensemble and three epochs, fits the transforms inside
 each fold, and supplies an empty validation index to the estimator. This protects
-the scored fold and changes the evaluation procedure. The faithful-size GPU
-run remains pending. The measured CPU variants reached 0.930224 and 0.929462
-matched CV AUC and are excluded from the selected ensemble.
+the scored fold and changes the evaluation procedure. The measured CPU
+variants reached 0.930224 and 0.929462 matched CV AUC.
+
+### Matched GPU control
+
+The saved Kaggle run used a **Tesla T4** and **PyTorch 2.11.0+cu130**.
+The downloaded notebook source matched the original handoff fingerprint.
+
+| Fold | ROC-AUC | Average Precision | Fit seconds |
+| --- | ---: | ---: | ---: |
+| 1 | 0.949928 | 0.513441 | 61.4 |
+| 2 | 0.945670 | 0.513618 | 60.0 |
+| 3 | 0.948962 | 0.521813 | 60.3 |
+| Mean | **0.948187** | **0.516291** | |
+
+The uploaded archive matches the competition file checksums, exact frozen
+selection IDs and fold assignments, and ordered test IDs. Its test predictions
+equal the mean of the three checkpoint vectors. From 475,972 OOF predictions
+and the original training labels, the recomputed pooled ROC-AUC was
+**0.948159** and the fold ROC-AUC SD was **0.002233**. Fitting took
+**181.75 seconds**. Each fold's ensemble ROC-AUC exceeded the best recorded
+member by 0.0017–0.0019. The original checkpoints contain member metrics,
+so only the averaged predictions permit metric recomputation.
+
+### RealMLP blend and model diversity
+
+RealMLP's mean within-fold Spearman correlation with the selected ensemble was
+**0.941**. Across each fold's top 1% ranked rows, both models identified
+2,846 frauds in common. RealMLP identified 269 additional frauds and the
+classical ensemble identified 241 additional frauds. Statistical-risk logistic
+regression showed the lowest mean correlation with RealMLP (**0.910**).
+
+| Matched recipe | ROC-AUC | Fold SD | Mean AP | Gain vs. current |
+| --- | ---: | ---: | ---: | ---: |
+| Current ensemble | 0.948269 | 0.002205 | 0.513733 | 0.000000 |
+| RealMLP | 0.948187 | 0.002233 | 0.516291 | -0.000083 |
+| Current + RealMLP, 50:50 score average | 0.948951 | 0.002242 | 0.518479 | +0.000682 |
+| Current + RealMLP, 50:50 rank | 0.949864 | 0.002162 | 0.521576 | +0.001595 |
+| **Current + RealMLP, 60:40 logit** | **0.949911** | **0.002129** | **0.521807** | **+0.001641** |
+| Direct five-model logit | 0.949913 | 0.002128 | 0.521894 | +0.001643 |
+| Three-model logit + RealMLP, 50:50 logit | 0.949803 | 0.001972 | 0.521288 | +0.001534 |
+| LightGBM + value/digit logistic + RealMLP, 25:25:50 logit | 0.949761 | 0.002053 | 0.521189 | +0.001492 |
+| Statistical-risk logistic + RealMLP, 50:50 logit | 0.949509 | 0.002626 | 0.520347 | +0.001240 |
+
+The 99-recipe search used only matched OOF predictions. The preliminary blend
+reuses the current ranking and adds RealMLP in log-odds space. Both inputs are clipped to `[1e-6, 1 - 1e-6]` before the logit.
+Fold gains were **+0.001376**, **+0.001330**, and **+0.002218**. The direct
+five-model recipe reached a mean just 0.000002 higher. Its weights were
+11.25% LightGBM, 17.0625% value/digit logistic, 9.1875% XGBoost, 12.5%
+statistical-risk logistic, and 50% RealMLP. The three-model LightGBM/logistic/
+RealMLP recipe was within 0.000150 of the preliminary blend and is the
+closest tested option with three independently trained model families.
+
+Selecting the top blend method and weight on two OOF folds and evaluating the
+remaining fold yielded **+0.001573** mean gain. This checks weight sensitivity.
+The base models' training sets overlap across folds, so it provides less
+protection against selection bias than nested model training or the reserved
+replay documented below.
+
+The preliminary CSV preserves all 299,984 test IDs in source order. Its
+RealMLP scores average three fits of about 317,315 rows each. The classical
+scores come from full refits on all 699,960 labeled rows. The reserved replay
+aligns the fitting rows for the frozen recipes. The five-fold comparison
+uses 559,968 fitting rows per fold and a common split across model families.
+
+### Frozen reserve replay
+
+The later GPU control archive verified the audit and original holdout IDs,
+fitting IDs, checkpoint hashes, and model fingerprint. The classical caches
+aligned exactly with both partitions. Scores below use the previously frozen
+recipes. No model or weight was tuned on the reserved labels.
+
+| Recipe | Audit ROC-AUC | Audit AP | Holdout ROC-AUC | Holdout AP |
+| --- | ---: | ---: | ---: | ---: |
+| Current classical ensemble | 0.946382 | 0.509545 | 0.947021 | 0.525940 |
+| A: 60% current ensemble, 40% RealMLP, logit | 0.948387 | 0.519158 | 0.948644 | 0.534949 |
+| B: 25% LightGBM, 25% value/digit logistic, 50% RealMLP, logit | 0.948587 | 0.518785 | 0.948555 | 0.534376 |
+| C: RealMLP control | **0.948789** | **0.520783** | **0.948813** | **0.536459** |
+
+RealMLP alone improved audit and holdout ROC-AUC by 0.002407 and
+0.001791. It led both frozen blends on these reserved partitions. Each
+reserved partition uses a single refit. The reserve replay does not test
+five-fold test averaging. Its archive stores ensemble scores and member
+AUCs, and lacks the per-member prediction vectors needed to replay member AUCs.
+
+### Follow-up neural runs
+
+All six reconstructed ZIPs and their individual parts matched the supplied
+SHA-256 manifest. The prediction replay verified dataset and checkpoint hashes,
+GPU notebook fingerprints, exact fitting and scoring order, fold assignments,
+and test IDs. The member averages matched the stored fold scores. The
+independently recomputed member and ensemble metrics matched the exports.
+
+| Matched configuration | ROC-AUC | Mean AP | Fold SD | Fit seconds |
+| --- | ---: | ---: | ---: | ---: |
+| Reference control | 0.948187 | 0.516291 | 0.002233 | 181.75 |
+| Frequency and precision | 0.948290 | 0.517502 | 0.002391 | 166.17 |
+| Statistical risk | 0.947799 | 0.514620 | 0.002294 | 182.63 |
+| Risk and behavior | 0.947761 | 0.514719 | 0.002345 | 171.27 |
+| 32 members | 0.948142 | 0.516960 | 0.002144 | 295.85 |
+| Six epochs | 0.928207 | 0.454923 | 0.003385 | 303.50 |
+
+The later runs used NumPy 2.1.3, pandas 2.3.3, and SciPy 1.16.3.
+The earlier reference control used 2.5.4, 3.1.1, and 1.18.1, respectively.
+The library differences limit attribution of small changes to feature groups
+or member count. The 32-member run took 295.85 seconds and gained no mean AUC
+over the earlier control. The six-epoch model lost AUC at each tested share,
+even though it showed less overlap with the control.
+
+Across the five three-epoch runs, the mean within-fold Spearman correlations
+ranged from 0.9927 to 0.9983. Frequency and precision correlated 0.9966 with
+the reference control. Summing the top 1% of each fold, the two found 3,038
+frauds in common, with 85 unique to frequency and precision and 77 unique
+to the control.
+
+The bounded search evaluated 66 recipes, including equal averages, leave-one-out
+comparisons, and nonnegative weights. A 50:50 probability average of the control
+and frequency-and-precision RealMLP was strongest at **0.948366 ROC-AUC** and
+**0.517425 AP**. Its fold gains over control were +0.000205, +0.000100, and
++0.000232. The same two predictors reached 0.948347 with ranks and 0.948351
+with logits. The best six-epoch addition still lost 0.000781 mean AUC compared
+with its corresponding recipe at the same normalized weights without it.
+
+A 72-recipe development search compared the original control, the strongest
+individual variant, and the neural average with the full classical hierarchy
+and simplified three-model architecture. It tested probability, rank, and
+logit blends at 30%, 40%, 50%, and 60% neural weight. The strongest
+matched recipe kept **60% of the current classical hierarchy and 40% of the
+frequency-and-precision RealMLP in logit space**. It reached **0.950004
+ROC-AUC**, **0.522629 mean AP**, and fold SD **0.002178**. Its gains over
+frozen A were +0.000121, +0.000017, and +0.000142. Using the two-RealMLP
+average at the same weight scored 0.949989.
+
+The strongest simplified recipe used 25% LightGBM, 25% value/digit logistic,
+and 50% frequency-and-precision RealMLP in logit space. It reached 0.949875
+ROC-AUC and 0.522098 mean AP. Selecting each weight recipe on two folds and
+scoring the remaining fold gave a mean hierarchy gain of only +0.000004 over
+frozen A. The shortlist used the same three folds, and the underlying fit
+partitions overlap. This check describes weight sensitivity. It gives no
+independent validation of the small gain above 0.95000.
+
+### Aligned five-fold inference
+
+The independent seed-42 run trained 16 RealMLP members per fold on 559,968
+labeled rows per fit and took 463.40 fitting seconds in total. The aligned
+699,960-row OOF replay reproduced **0.950374 mean ROC-AUC**, **0.950305 pooled
+ROC-AUC**, and **0.529201 mean AP**. The pooled value is within 0.0000054 of
+the published reference's 0.95030. Five-fold OOF is separate from the
+matched three-fold comparison.
+[Independent Kaggle run](https://www.kaggle.com/code/davidmadridleon/credit-card-fraud-v2)
+
+| Model or frozen recipe | Mean ROC-AUC | Fold SD | Mean AP |
+| --- | ---: | ---: | ---: |
+| Optimized LightGBM | 0.946458 | 0.003747 | 0.508053 |
+| Value/digit logistic | 0.946443 | 0.003971 | 0.510416 |
+| XGBoost | 0.945219 | 0.003556 | 0.501281 |
+| Statistical-risk logistic | 0.945503 | 0.003641 | 0.505173 |
+| Three-model logit | 0.948115 | 0.003709 | 0.517778 |
+| Current classical hierarchy | 0.948308 | 0.003642 | 0.518511 |
+| A: 60:40 current + RealMLP logit | 0.950043 | 0.003667 | 0.527410 |
+| B: 25:25:50 LightGBM + value/digit logistic + RealMLP logit | 0.949997 | 0.003735 | 0.526869 |
+| **C: Standalone RealMLP** | **0.950374** | **0.003816** | **0.529201** |
+
+All 20 classical checkpoints and the five neural checkpoints used identical
+OOF IDs and assignments. At inference, each model's test probabilities are
+averaged across the five fits before blending. For OOF comparison, rank
+transforms act separately within each fold. We reused the frozen A and B
+weights. A trailed standalone RealMLP on four of the five folds, and B
+trailed it on all five. Standalone RealMLP also led the earlier single-refit
+audit and holdout replay. These results supported the choice of standalone
+RealMLP for submission.
+
+The RealMLP CSV is byte-identical to the verified archive export, and all
+299,984 test IDs match the source order. A comparable five-fold run of the
+frequency-and-precision variant would be required to assess the 50:50 neural
+blend at this training scale. The matched weights were selected on the
+smaller development folds. Full five-fold data give a protocol comparison
+on all labeled rows, and the reserved single-refit scores remain separate.
+
+### Targeted GPU follow-up
+
+The follow-up notebook freezes three epochs, 16 members, the later GPU
+dependencies, and the development folds. It separates frequency and decimal
+precision from the four cross-fitted risk features and two behavior products.
+The earlier cent-grid indicators are constant on competition training data
+and are omitted. Additional combined-feature runs are optional research.
+For attribution, start with a control in the later environment and measure
+frequency or precision separately. The measured risk and behavior results
+give little reason to prioritize a larger combined run.
+
+Replay the aligned archives locally with the [GPU run review](../scripts/review_realmlp_runs.py)
+and the [classical five-fold runner](../scripts/fit_five_fold_classical.py).
+Place the original `matched_three_fold_reference_features.zip` in the local
+import directory to recover the frozen control settings when the local
+manifest is absent.
+
+```sh
+runs=data/experiments/neural_integration/import
+study=data/experiments/neural_integration/matched_review.json
+uv run --no-sync python scripts/review_realmlp_runs.py "$runs" --protocol matched_study > "$study"
+uv run --no-sync python scripts/review_realmlp_runs.py \
+  "$runs" --protocol matched_classical_search --neural-plan "$study"
+uv run --no-sync python scripts/review_realmlp_runs.py \
+  "$runs/reference_five_fold_control.zip" --protocol five_fold_comparison
+```
+
+### Verified Kaggle result
+
+Kaggle scored the standalone five-fold RealMLP submission **59114315** at
+**0.951600 public ROC-AUC**, up **0.003550** from the independent-signal
+ensemble's 0.948050. At 18:08 CET on 29 November 2026, the public leaderboard
+listed the team at **1,181 of 3,575**. The public score is separate from the
+five-fold mean and pooled OOF metrics. [Kaggle public leaderboard](https://www.kaggle.com/competitions/playground-series-s6e11/leaderboard)
 
 ## 12. Optimization
 
@@ -406,7 +620,8 @@ For rank averaging, if the two models place a transaction at ranks 2 and 4
 among four rows, midpoint percentiles are 0.375 and 0.875. Their equal average
 is 0.625. Ties receive the average rank.
 
-The selected model uses clipped component probabilities (epsilon $10^{-6}$)
+The independent-signal ensemble uses clipped component probabilities
+(epsilon $10^{-6}$)
 for the logit arithmetic. Let $p_L,p_V,p_X,p_S$ denote the four model scores,
 $\ell(p)=\log(p/(1-p))$, and $R$ denote average-tie midpoint percentile ranks.
 Then
@@ -428,7 +643,31 @@ difference. Signed ensembles can learn negative weights. Stacking trains
 a second model on OOF inputs with an additional evaluation boundary. The
 best nested signed logistic stack had positive coefficients. Bounded
 interpolation added just 0.000020 CV AUC over the simpler rank blend, below
-the complexity threshold. The selected pipeline uses the fixed formula above.
+the complexity threshold. The classical reference uses the fixed formula above.
+
+### Classical and neural-classical architectures
+
+```mermaid
+flowchart LR
+    accTitle: Independent-signal classical ensemble
+    accDescr: LightGBM, value and digit logistic regression, and XGBoost combine by logits. Their rank and the statistical-risk logistic rank combine at 75 and 25 percent.
+    lgb["Optimized LightGBM"] -->|"30%"| logits["Weighted logit mean"]
+    value["Value and digit Logistic Regression"] -->|"45.5%"| logits
+    xgb["XGBoost"] -->|"24.5%"| logits
+    logits --> a["Percentile ranks"]
+    risk["Statistical-risk Logistic Regression"] --> b["Percentile ranks"]
+    a -->|"75%"| final["Weighted rank score"]
+    b -->|"25%"| final
+```
+
+Candidate A takes a logit average of 60% of this classical rank score and
+40% standalone RealMLP. Candidate B applies logit weights of 25% LightGBM,
+25% value/digit logistic, and 50% standalone RealMLP. The best matched
+three-fold recipe substituted frequency-and-precision RealMLP in candidate A.
+The submitted RealMLP keeps the numerical and categorical encoders and
+averages probabilities across its members and folds. In the aligned
+five-fold replay, neither heterogeneous recipe improved mean ROC-AUC or
+Average Precision over standalone RealMLP.
 
 ## 16. Experimental results
 
@@ -501,8 +740,8 @@ uv run --no-sync kaggle datasets download \
   threshold study against operational costs.
 - Selection CV and both reserved splits have prior exposure. Blend selection
   is generally non-nested, apart from the nested stacking experiment.
-- The local environment was CPU-only. Competition-scale GPU results and
-  neural pretraining with source data remain unmeasured.
+- RealMLP has verified matched CV, single-refit reserved, and five-fold
+  results. Additional neural configurations have only matched-CV evidence.
 - Public scores are leaderboard snapshots. Private scores and performance
   on new real-world traffic remain unknown.
 - Final percentile scores support ranking. Calibration and treatment

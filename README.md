@@ -18,58 +18,48 @@ The test file contains 299,984 transactions.
 | Logistic Regression | 0.942560 |
 | LightGBM | 0.945680 |
 | Three-model logit ensemble | 0.947940 |
-| **Independent signal ensemble** | **0.948050** |
+| Independent signal ensemble | 0.948050 |
+| **Five-fold RealMLP** | **0.951600** |
 
-The latest score is from submission **59016676**. Each point below is a
-recorded public leaderboard result.
+Submission **59114315** improved the previous best by **0.003550**.
+The public leaderboard snapshot on 29 November 2026 placed it **1,181st
+of 3,575 teams**. [Kaggle leaderboard](https://www.kaggle.com/competitions/playground-series-s6e11/leaderboard)
 
-![Public ROC-AUC increased from 0.942560 for logistic regression to 0.948050 for the independent signal ensemble.](docs/assets/kaggle-progression.svg)
+![Public ROC-AUC increased from 0.942560 for logistic regression to 0.951600 for five-fold RealMLP.](docs/assets/kaggle-progression.svg)
 
-The best submitted model is also the selected local model. It achieved
-**0.948269 CV ROC-AUC**, **0.946382 audit ROC-AUC**, and **0.947021 original
-holdout ROC-AUC**. Its holdout Average Precision was **0.525940**.
-The [results discussion](docs/methodology.md#16-experimental-results) compares
-the models on matching partitions.
-
-## From transactions to predictions
+## Five-fold RealMLP
 
 ```mermaid
 flowchart TD
-    accTitle: Competition workflow
-    accDescr: Verify and explore the data, fit features and models within folds, then freeze, refit, validate, and submit.
-    raw["Competition CSVs"] --> checks["Verify schema and checksums"]
-    checks --> eda["Explore fraud patterns"]
-    eda --> cv["Fit features and models in CV folds"]
-    cv --> blend["Freeze the ensemble and check reserved rows"]
-    blend --> predict["Refit and validate test predictions"]
-    predict --> kaggle["Kaggle submission"]
+    accTitle: Selected five-fold RealMLP inference
+    accDescr: Five fits use fold-local feature engineering. Each fit averages predictions from 16 RealMLP members, then the five fold probabilities are averaged.
+    data["699,960 labeled rows"] --> cv["Five stratified folds"]
+    cv --> features["Fit feature engineering within each fold"]
+    features --> num["Numerical inputs with robust scaling and periodic embeddings"]
+    features --> cat["Categorical inputs with one-hot encoding or learned embeddings"]
+    num --> net["16 RealMLP members per fold<br/>512 → 256 → 128, SiLU"]
+    cat --> net
+    net --> mean["Mean member probability for each test row"]
+    mean --> folds["Mean of the five fold probabilities"]
+    folds --> output["299,984 fraud predictions"]
 ```
 
-Feature preprocessing uses fitting rows. Development predictions guide model
-selection, and the frozen ensemble is evaluated on the reserved audit and
-original holdout before the final refit.
+Each member trains for three epochs with Adam at learning rate 0.073 and
+batch size 288. Standalone RealMLP led both frozen heterogeneous blends
+on aligned five-fold ROC-AUC and Average Precision. It also led them on
+both reserved partitions, with fewer model families in the inference path.
 
-## Current ensemble
+| Local validation protocol | Best model in the comparison | ROC-AUC |
+| --- | --- | ---: |
+| Matched three-fold development | 60:40 classical hierarchy and frequency-and-precision RealMLP, logit blend | 0.950004 mean |
+| Aligned five-fold OOF | Standalone RealMLP | 0.950374 mean / 0.950305 pooled |
+| Reserved audit, single refit | Standalone RealMLP control | 0.948789 |
+| Original holdout, single refit | Standalone RealMLP control | 0.948813 |
 
-```mermaid
-flowchart LR
-    accTitle: Selected four-model ensemble
-    accDescr: LightGBM, value and digit logistic regression, and XGBoost combine by logits. Their rank and the statistical-risk logistic rank combine at 75 and 25 percent.
-    lgb["Optimized LightGBM"] -->|"30%"| logits["Weighted logit mean"]
-    value["Value and digit Logistic Regression"] -->|"45.5%"| logits
-    xgb["XGBoost"] -->|"24.5%"| logits
-    logits --> a["Percentile ranks"]
-    risk["Statistical-risk Logistic Regression"] --> b["Percentile ranks"]
-    a -->|"75%"| final["Weighted rank score"]
-    b -->|"25%"| final
-```
-
-The first three models combine in log-odds space. The final blend averages
-their combined percentile ranking with the ranking from a logistic model that
-uses repetition counts, rounding features, and conditional risk tables.
-The two averaging stages act on different scales. The final score measures
-relative rank, so a score of 0.8 represents a ranking value rather than an
-estimated 80% fraud probability.
+The matched folds fit about 317,315 rows per fold. Each aligned five-fold
+fit uses 559,968 rows, and final test predictions average the five fits. The
+reserved scores come from separate single refits, and the public score comes
+from Kaggle. [Validation and ensemble comparisons](docs/methodology.md#follow-up-neural-runs)
 
 ## Repository map
 
