@@ -12,7 +12,7 @@ Source: [Predicting Credit Card Fraud](https://www.kaggle.com/competitions/playg
 | test.csv | 299984 | 25 | 41068069 | 120510815 |
 | sample_submission.csv | 299984 | 2 | 8399564 | 4799876 |
 
-Memory is the pandas deep estimate, including the index; peak process RAM was not measured.
+Memory is the pandas deep estimate, including the index.
 
 ## 3. Schema
 
@@ -56,7 +56,7 @@ Memory is the pandas deep estimate, including the index; peak process RAM was no
 | fraud_percentage_all_rows | 1.669953 |
 | legitimate_to_fraud_ratio | 58.881940 |
 
-Percentage uses all training rows; the ratio is legitimate:fraud. No balancing was performed.
+Percentages use all training rows. The ratio expresses legitimate transactions per fraud.
 
 ## 5. Missing values
 
@@ -66,7 +66,7 @@ Percentage uses all training rows; the ratio is legitimate:fraud. No balancing w
 | test | 0 | 0 |
 | sample_submission | 0 | 0 |
 
-Columns with at least 10% missingness: none. Default pandas NA parsing was used; no imputation was applied.
+Every column has less than 10% missingness. The audit used default pandas NA parsing.
 
 ## 6. Duplicates
 
@@ -76,7 +76,7 @@ Columns with at least 10% missingness: none. Default pandas NA parsing was used;
 | test | 0 | 0 | 0 | 0 |
 | sample_submission | 0 | 0 | 0 | 0 |
 
-Repeats count rows beyond the first. Feature comparisons exclude identifiers and target; parsed missing values compare equal. No rows were removed.
+Repeats count rows beyond the first. Feature comparisons exclude identifiers and the target. Parsed missing values compare equal.
 
 ## 7. Train/test consistency
 
@@ -105,7 +105,7 @@ Cross-split overlap counts distinct common feature vectors after excluding ident
 
 ## 8. Submission validation
 
-Required columns: `id,is_fraud`; one probability per test ID.
+The submission requires `id,is_fraud` in that order, with one score per test ID.
 
 | Check | Result |
 | --- | --- |
@@ -120,7 +120,7 @@ Required columns: `id,is_fraud`; one probability per test ID.
 | invalid_probabilities | 0 |
 | valid | True |
 
-Sample dtypes: `id`: int64, `is_fraud`: float64. Placeholder values were validated; no predictions were generated.
+The sample contains an integer `id` and a floating-point `is_fraud`. The audit validates the sample placeholders.
 
 ## 9. Data integrity
 
@@ -142,7 +142,7 @@ Screening covers infinities, -999/-9999 sentinels, negative amount/age/distance/
 | history_or_score | hours_since_last_txn, txn_count_last_24h, velocity_score, merchant_risk_score, prior_disputes, is_ai_generated_scam_attempt |
 | exact_target_or_complement | none |
 
-Identifiers may encode ordering or generation batches. Clock/elapsed-time fields do not establish chronology, and entity-related features do not establish entity-independent splits. Validate point-in-time availability and target derivation of history, score, and scam indicators. No features were removed; these are hypotheses, not confirmed leakage. Detailed exploration belongs in `01_eda.ipynb` (planned).
+Identifiers may encode ordering or generation batches. Clock/elapsed-time fields do not establish chronology, and entity-related features do not establish entity-independent splits. Validate point-in-time availability and target derivation of history, score, and scam indicators. The audited source files retain every feature. These fields merit a prediction-time provenance review before deployment. [Exploratory data analysis](../01_exploratory_data_analysis.ipynb)
 
 ## 11. Reproduction
 
@@ -160,17 +160,11 @@ Identifiers may encode ordering or generation batches. Clock/elapsed-time fields
 | date_timezone | Europe/Madrid |
 | python | 3.12.14 |
 | dependencies | {"kaggle": "2.2.5", "numpy": "2.5.4", "pandas": "3.1.1", "six": "1.17.0"} |
-| csv_options | pandas.read_csv(low_memory=False); default NA recognition and dtype inference |
+| csv_options | `pandas.read_csv(low_memory=False)` with default NA recognition and dtype inference |
 | substantial_missing_threshold_percentage | 10.000000 |
 
-```sh
-uv sync --locked --extra dev --python 3.12
-uv run --no-sync python scripts/download_data.py
-uv run --no-sync python scripts/audit_dataset.py
-```
-
-Follow the README authentication prerequisites before acquisition. Auditing is offline. The checksum manifest is a local integrity baseline, not a Kaggle signature. Fresh environments must acquire absent data. Statistics are deterministic for identical files and dependencies; execution date and code provenance may change.
+Place the original CSVs in `data/raw/` and run the [exploratory analysis notebook](../01_exploratory_data_analysis.ipynb) from the repository root. The notebook verifies the recorded file hashes and summarizes schema, missing values, class balance, and split distributions. The checksums establish a local integrity baseline. [Dataset access and installation](../README.md#reproducibility)
 
 ## 12. Follow-up
 
-- Validate feature provenance, entity relationships, point-in-time availability, and an evaluation strategy appropriate to class imbalance before modeling.
+- Validate feature provenance, entity relationships, point-in-time availability, before applying these findings to operational fraud detection.
