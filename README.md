@@ -23,6 +23,19 @@ The first blend combines five-fold RealMLP with a shallow LightGBM correction of
 
 *The successive blends give nominal coefficients of 63.75%, 11.25%, and 25% before the low-risk adjustment.*
 
+## Architecture
+
+The ensemble ranks the RealMLP hybrid and two GLM–LightGBM models, then blends in the neural and contextual corrections in logit space. A fold-local rule adjusts the final ranking. The tree diagrams illustrate the four- and seven-leaf limits.
+
+<a href="https://daaviidmadrid.github.io/credit-card-fraud/docs/">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/ensemble-architecture.svg#still">
+    <img src="docs/assets/ensemble-architecture.svg" alt="Animated tour of the frozen ensemble, from the five predictive components to the final risk ranking">
+  </picture>
+</a>
+
+[Explore the interactive architecture →](https://daaviidmadrid.github.io/credit-card-fraud/docs/)
+
 ## Evaluation and results
 
 All rows in this table use the same stratified five outer folds. Each transaction is scored by a fit that excluded it. Learned encodings and low-risk rules use fitting partitions only. Mean Average Precision (AP) complements ROC-AUC by measuring performance near the top of the fraud ranking.
