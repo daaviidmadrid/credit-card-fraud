@@ -15,9 +15,7 @@ The synthetic dataset contains 699,960 labeled transactions and 299,984 test tra
 
 ## Architecture
 
-Fold-local risk encodings feed regularized logistic models and shallow tree corrections. RealMLP learns nonlinear representations of the transaction features, and a separate transformer learns a residual around a statistical model's logit.
-
-The first stage blends RealMLP with a shallow LightGBM correction. Its ranks then receive 80% weight alongside two multiscale GLM–LightGBM models at 10% each. Two successive logit blends add the neural correction at 15% and the contextual GLM with CatBoost correction at 25%. A fold-local rule adjusts the final ranking. [Technical methodology](docs/methodology.md#frozen-recipe-and-sensitivity)
+Fold-local risk encodings feed regularized generalized linear models (GLMs) and shallow tree corrections. RealMLP learns nonlinear representations of the transaction features, while a separate transformer learns a residual around a statistical model's logit. The ensemble combines those signals in three stages and then applies a fold-local low-risk ranking rule. [Technical methodology](docs/methodology.md#frozen-recipe-and-sensitivity)
 
 <a href="https://daaviidmadrid.github.io/credit-card-fraud/docs/">
   <picture>
@@ -28,30 +26,42 @@ The first stage blends RealMLP with a shallow LightGBM correction. Its ranks the
 
 [Explore the interactive architecture →](https://daaviidmadrid.github.io/credit-card-fraud/docs/)
 
+## Ensemble techniques
+
+| Technique | Role in the project |
+| --- | --- |
+| Probability averaging | Average 16 independently initialized RealMLP members within each fold and average test probabilities across the five fold fits. The first hybrid combines RealMLP and a GLM–LightGBM correction at 80:20 before its merchant-risk adjustment. |
+| Additive boosting | Train shallow LightGBM and CatBoost corrections against cross-fitted GLM margins so the tree models can capture interactions the GLM misses. |
+| Rank blending | Combine the RealMLP hybrid and the four- and seven-leaf GLM–LightGBM models at 80:10:10. Use midpoint percentile ranks within each OOF fold and across the full test batch. |
+| Logit blending | Give the Neural GLM Offset 15% in the first logit blend. In the second, give the contextual GLM with CatBoost correction 25% and the previous blend 75%. Both stages combine bounded scores in logit space. |
+| Stacking diagnostics | Compare penalized rank-logit stackers and pairwise residual corrections on aligned OOF predictions. The frozen recipe uses fixed blend weights. |
+
+The final ranking rule places transactions flagged by the fold-local low-risk rules below the remaining transactions while preserving order within both groups. A test transaction is demoted when all five fitting-fold rules agree. [Frozen blend and ranking rule](docs/methodology.md#frozen-recipe-and-sensitivity)
+
 ![Nominal weights of the final logit blend.](docs/assets/ensemble-composition.png)
 
 *The final logit blend gives nominal coefficients of 63.75% to the rank ensemble, 11.25% to the neural offset, and 25% to the contextual correction before low-risk adjustment.*
 
-## Evaluation and results
+<a id="evaluation-and-results"></a>
 
-All rows in this table use the same stratified five outer folds. Each transaction is scored by a fit that excluded it. Learned encodings and low-risk rules use fitting partitions only. Mean Average Precision (AP) complements ROC-AUC by measuring performance near the top of the fraud ranking.
+## Evaluation metrics
 
-| Model | Mean ROC-AUC | Mean AP |
-| --- | ---: | ---: |
-| Five-fold RealMLP | 0.950374 | 0.529201 |
-| Rank ensemble | 0.951017 | 0.532196 |
-| Ensemble with neural correction | 0.951078 | 0.532470 |
-| **Final hybrid ensemble** | **0.951206** | **0.533667** |
+Evaluation uses five aligned stratified outer folds. Each out-of-fold (OOF) prediction comes from a fit that excluded that transaction. Target encodings and low-risk rules are learned in fitting partitions, and training margins for the offset models are cross-fitted.
 
-The final hybrid reached **0.951206 pooled out-of-fold ROC-AUC**, below the research target of 0.953299. The same out-of-fold predictions informed model selection, so independent post-selection performance is unknown. Diffusion augmentation did not meet the selection criteria. The competition submission used standalone five-fold RealMLP and earned **0.951600 public** and **0.947270 private** ROC-AUC. The final hybrid was developed after the competition. [Official result and local comparison](docs/methodology.md#21-final-optimization)
+| Metric | What it measures |
+| --- | --- |
+| ROC-AUC | How often a randomly selected fraud ranks above a legitimate transaction, with ties receiving half credit. This is the competition metric. |
+| Average Precision (AP) | Precision across the recall range, weighted by the increments in recall. It highlights the quality of the ranking when positives are rare. |
+| Precision and fraud capture at a fixed budget | Precision is the share of investigated transactions that are fraud. Capture is the share of all labeled frauds found within that investigation budget. |
+| False positives and false negatives | The two types of error at a specified operating point. Their practical costs depend on the investigation policy. |
 
-![Mean five-fold ROC-AUC and Average Precision across four stages.](docs/assets/model-progression.png)
-
-*Mean fold metrics on zoomed axes. The smallest improvements remain sensitive to development selection.*
+Mean values average the five fold metrics. Pooled values score a single ranking across all OOF rows. At a fixed **1% investigation budget**, the final blend found **4,665 of 11,689 frauds** in 7,000 alerts, for **39.91% capture** and **66.64% precision**. On the same budget, standalone RealMLP found 4,622. [Alert-budget calculation](docs/methodology.md#alert-budgets-and-limitations)
 
 ![Precision–recall and fraud capture as the investigation budget grows.](docs/assets/precision-recall-fraud-capture.png)
 
-*The precision–recall curve uses pooled out-of-fold predictions (AP 0.5334). The capture curve shows the share of frauds found as the highest-risk investigation queue grows.*
+*The precision–recall curve uses pooled OOF predictions (AP 0.5334). The capture curve shows how recall changes as the high-risk queue grows.*
+
+### Error and ranking analysis
 
 ![Class-conditional density over out-of-fold risk ranks.](docs/assets/risk-rank-density.png)
 
@@ -59,11 +69,35 @@ The final hybrid reached **0.951206 pooled out-of-fold ROC-AUC**, below the rese
 
 ![Principal components of model predictions colored by fraud label and by alert decision.](docs/assets/prediction-space.png)
 
-*The coordinates come from model scores. The left panel shows the observed fraud labels. The right panel shows alerts at the retrospectively selected OOF operating point that minimizes false positives plus false negatives.*
+*The projection uses model scores. The left panel shows the observed fraud labels. The right panel shows alerts at the retrospectively selected OOF operating point that minimizes false positives plus false negatives.*
 
 ![False positives and false negatives at the illustrated operating point.](docs/assets/classification-errors.png)
 
-*The first 4,913 ranked alerts produce 1,119 false positives and 7,895 false negatives. Original row order breaks the score tie at the alert boundary. [Operating-point calculation](docs/methodology.md#interpretation-of-the-portfolio-figures)*
+*At that separate operating point, the first 4,913 ranked alerts produce 1,119 false positives and 7,895 false negatives. Original row order breaks the score tie at the alert boundary. [Operating-point calculation](docs/methodology.md#interpretation-of-the-portfolio-figures)*
+
+## Final outcome
+
+The frozen hybrid achieved **0.951206 mean ROC-AUC** and **0.533667 mean AP** on aligned folds. Its mean ROC-AUC improved by **0.000832** over standalone RealMLP and remained below the research target of **0.953299**. Diffusion augmentation was evaluated against matched controls and fell short of the ensemble selection criteria. [Aligned results and selection](docs/methodology.md#21-final-optimization) · [Augmentation experiments](docs/methodology.md#22-minority-class-diffusion-augmentation)
+
+| Model | Mean ROC-AUC | Pooled ROC-AUC | Mean AP |
+| --- | ---: | ---: | ---: |
+| Five-fold RealMLP | 0.950374 | 0.950305 | 0.529201 |
+| Rank ensemble | 0.951017 | 0.951017 | 0.532196 |
+| Ensemble with neural correction | 0.951078 | 0.951049 | 0.532470 |
+| **Final hybrid ensemble** | **0.951206** | **0.951206** | **0.533667** |
+
+The official Kaggle submission used standalone five-fold RealMLP and earned **0.951600 public** and **0.947270 private** ROC-AUC. The hybrid was developed after the competition. Its local evaluation reused the OOF predictions that informed selection, so independent post-selection performance remains unknown. [Kaggle leaderboard](https://www.kaggle.com/competitions/playground-series-s6e11/leaderboard) · [Final ensemble notebook](05_final_ensemble.ipynb)
+
+![Mean five-fold ROC-AUC and Average Precision across four stages.](docs/assets/model-progression.png)
+
+*The horizontal scales are zoomed to show the differences between the aligned model comparisons.*
+
+## Future improvements
+
+1. **Validate the frozen ranking on independent data.** Freeze transforms, weights, and the low-risk rule before evaluation. Use chronological, account-aware splits if independently collected, labeled transactions with that metadata become available.
+2. **Choose operating points against an investigation budget.** Compare precision, capture, and investigation cost over plausible alert budgets. Measure uncertainty around the gains before choosing a cutoff for a new population.
+3. **Measure the value of each stage under shift.** Use paired ablations to test which components retain their contribution across time periods or merchant segments. Include a separate check on the low-risk demotion rule.
+4. **Evaluate calibration for probability-based decisions.** Fit a calibration map on a separate validation partition, then evaluate calibration and the ranking on held-out data before using probability-based decisions.
 
 ## Reproducibility
 
