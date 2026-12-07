@@ -13,19 +13,11 @@ The synthetic dataset contains 699,960 labeled transactions and 299,984 test tra
 - Measure whether independently trained models catch different frauds at the same alert budget.
 - Evaluate masked learning, anomaly scores, and minority augmentation against matched controls.
 
-## Methodology
-
-The statistical models estimate smoothed fraud rates across numerical and categorical groups. An additive logistic model combines those estimates. Shallow boosted trees correct its margins. RealMLP learns nonlinear representations of the original and fold-local features. A second neural model learns a residual around the statistical margin.
-
-The first blend combines five-fold RealMLP with a shallow LightGBM correction of the additive model. Its ranks then receive 80% weight alongside two multiscale GLM–LightGBM models at 10% each. Two successive logit blends add the neural correction at 15% and the contextual GLM with shallow CatBoost correction at 25%. A fold-local rule then demotes scores in empirically low-risk regions while preserving their internal order. [Technical methodology](docs/methodology.md#frozen-recipe-and-sensitivity)
-
-![Nominal weights of the final logit blend.](docs/assets/ensemble-composition.png)
-
-*The successive blends give nominal coefficients of 63.75%, 11.25%, and 25% before the low-risk adjustment.*
-
 ## Architecture
 
-The ensemble ranks the RealMLP hybrid and two GLM–LightGBM models, then blends in the neural and contextual corrections in logit space. A fold-local rule adjusts the final ranking. The tree diagrams illustrate the four- and seven-leaf limits.
+Fold-local risk encodings feed regularized logistic models and shallow tree corrections. RealMLP learns nonlinear representations of the transaction features, and a separate transformer learns a residual around a statistical model's logit.
+
+The first stage blends RealMLP with a shallow LightGBM correction. Its ranks then receive 80% weight alongside two multiscale GLM–LightGBM models at 10% each. Two successive logit blends add the neural correction at 15% and the contextual GLM with CatBoost correction at 25%. A fold-local rule adjusts the final ranking. [Technical methodology](docs/methodology.md#frozen-recipe-and-sensitivity)
 
 <a href="https://daaviidmadrid.github.io/credit-card-fraud/docs/">
   <picture>
@@ -35,6 +27,10 @@ The ensemble ranks the RealMLP hybrid and two GLM–LightGBM models, then blends
 </a>
 
 [Explore the interactive architecture →](https://daaviidmadrid.github.io/credit-card-fraud/docs/)
+
+![Nominal weights of the final logit blend.](docs/assets/ensemble-composition.png)
+
+*The final logit blend gives nominal coefficients of 63.75% to the rank ensemble, 11.25% to the neural offset, and 25% to the contextual correction before low-risk adjustment.*
 
 ## Evaluation and results
 
